@@ -1,0 +1,63 @@
+/* Firebreak design tokens. Source: docs/DESIGN_SYSTEM.md.
+   Strict 60 / 30 / 10 palette:
+   - 60% --bg-apricot (#FFE2BE)
+   - 30% --slab-violet (#4E07C9)
+   - 10% --accent-volt (#C8FF3E) strictly on primary push buttons (never status badges) */
+
+@import "@fontsource/unbounded/600.css";
+@import "@fontsource/unbounded/700.css";
+@import "@fontsource/unbounded/800.css";
+@import "@fontsource/bricolage-grotesque/400.css";
+@import "@fontsource/bricolage-grotesque/500.css";
+@import "@fontsource/bricolage-grotesque/600.css";
+@import "@fontsource/fragment-mono/400.css";
+
+:root {
+  /* 60 / 30 / 10 */
+  --bg-apricot: #ffe2be;
+  --slab-violet: #4e07c9;
+  --slab-violet-press: #3d059e;
+  --accent-volt: #c8ff3e;
+  --accent-volt-press: #b2ea28;
+
+  /* Surfaces & ink */
+  --sheet-cream: #fff8f0;
+  --ink: #171124;
+  --ink-muted: #534a5e;
+  --on-slab: #fff8f0;
+  --on-slab-muted: #dccbff;
+
+  /* Semantic statuses (always paired with geometric shapes and words) */
+  --pending-fg: #7a4200;
+  --pending-on-slab: #ffe380;
+  --active-fg: #0b6b46;
+  --active-on-slab: #7bf0b8;
+  --quarantined-fg: #9e1a1a;
+  --quarantined-on-slab: #ff9b9b;
+
+  /* Typography */
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-body: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-mono: "Fragment Mono", ui-monospace, Menlo, monospace;
+
+  /* Retro-tactile hardware tokens */
+  --bw: 2px;
+  --r-slab: 10px;
+  --r-btn: 8px;
+  --r-chip: 4px;
+  --shadow-slab: 4px 4px 0 var(--ink);
+  --shadow-btn: 4px 4px 0 var(--ink);
+  --shadow-btn-hover: 5px 5px 0 var(--ink);
+  --shadow-btn-tap: 1px 1px 0 var(--ink);
+
+  /* Layout */
+  --wrap: 1120px;
+  --s1: 8px;
+  --s2: 16px;
+  --s3: 24px;
+  --s4: 32px;
+  --s5: 48px;
+  --s6: 64px;
+
+  color-scheme: light;
+}
