@@ -58,7 +58,51 @@ export async function disconnectVarialWallet(): Promise<void> {
   }
 }
 
+export interface TestnetAccountInfo {
+  exists: boolean;
+  xlm: string;
+  balances: { code: string; issuer: string; balance: string }[];
+}
+
+export async function checkTestnetAccount(address: string): Promise<TestnetAccountInfo> {
+  const res = await fetch(`https://horizon-testnet.stellar.org/accounts/${encodeURIComponent(address)}`);
+  if (res.status === 404) {
+    return { exists: false, xlm: '0', balances: [] };
+  }
+  if (!res.ok) {
+    throw new Error(`Horizon Testnet check failed (HTTP ${res.status}).`);
+  }
+  const data = (await res.json()) as {
+    balances?: { asset_type: string; asset_code?: string; asset_issuer?: string; balance: string }[];
+  };
+  const list = data.balances ?? [];
+  const native = list.find((b) => b.asset_type === 'native');
+  const issued = list
+    .filter((b) => b.asset_type !== 'native' && b.asset_code)
+    .map((b) => ({
+      code: b.asset_code ?? '',
+      issuer: b.asset_issuer ?? '',
+      balance: b.balance,
+    }));
+  return {
+    exists: true,
+    xlm: native?.balance ?? '0',
+    balances: issued,
+  };
+}
+
+export async function fundTestnetAccount(address: string): Promise<void> {
+  const res = await fetch(`https://friendbot.stellar.org/?addr=${encodeURIComponent(address)}`);
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || `Friendbot funding failed (HTTP ${res.status}).`);
+  }
+}
+
 export function formatRpcError(raw: string): string {
+  if (/not found/i.test(raw) && /account/i.test(raw)) {
+    return 'This Testnet wallet has not been funded yet. Click "Fund with Friendbot" in Step 1 to activate it with free Testnet XLM.';
+  }
   const match = raw.match(/Error\(Contract,\s*#(\d+)\)/);
   if (match) {
     const code = Number(match[1]);
@@ -74,7 +118,13 @@ export async function signAndSubmitOp(
   networkPassphrase = Networks.TESTNET,
 ): Promise<{ hash: string; returnValue: unknown }> {
   const server = new rpc.Server(rpcUrl);
-  const account = await server.getAccount(address);
+  let account;
+  try {
+    account = await server.getAccount(address);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(formatRpcError(msg));
+  }
 
   const rawTx = new TransactionBuilder(account, {
     fee: '100000',

@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FirebreakClient,
   checkWalletNetworkCompatibility,
   type PositionInfo,
 } from 'firebreak-client';
 import manifest from '../data/testnet.json';
-import { signAndSubmitOp, type WalletSession } from '../lib/wallet';
+import {
+  checkTestnetAccount,
+  fundTestnetAccount,
+  signAndSubmitOp,
+  type TestnetAccountInfo,
+  type WalletSession,
+} from '../lib/wallet';
+import { CopyIcon } from './Icons';
 import { PushButton } from './PushButton';
 import { StatusChip } from './StatusChip';
 
@@ -29,6 +36,12 @@ interface MyPodViewProps {
   onConnectWallet: () => void;
 }
 
+const PRESET_PODS = [
+  { id: '1', label: 'Pod #1 · Active', detail: 'tTBILL, upgraded v2' },
+  { id: '2', label: 'Pod #2 · Frozen', detail: 'tTBILL, pinned v1, 400 clawed back' },
+  { id: '3', label: 'Pod #3 · tEUR', detail: 'tEUR collateral pod' },
+];
+
 export function MyPodView({
   wallet,
   walletError,
@@ -49,6 +62,12 @@ export function MyPodView({
   const [pos, setPos] = useState<PositionInfo | null>(null);
   const [podVer, setPodVer] = useState<number | null>(null);
   const [metaMaskNotice, setMetaMaskNotice] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const [acctInfo, setAcctInfo] = useState<TestnetAccountInfo | null>(null);
+  const [acctLoading, setAcctLoading] = useState(false);
+  const [acctError, setAcctError] = useState<string | null>(null);
+  const [funding, setFunding] = useState(false);
 
   const client = FirebreakClient.testnet(manifest.contracts.coordinator);
 
@@ -56,6 +75,28 @@ export function MyPodView({
     selectedAsset === 'custom'
       ? customSac.trim()
       : manifest.assets[selectedAsset].contractId;
+
+  const refreshAccount = async (address: string) => {
+    setAcctLoading(true);
+    setAcctError(null);
+    try {
+      const info = await checkTestnetAccount(address);
+      setAcctInfo(info);
+    } catch (e) {
+      setAcctError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAcctLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (wallet?.address) {
+      void refreshAccount(wallet.address);
+    } else {
+      setAcctInfo(null);
+      setAcctError(null);
+    }
+  }, [wallet?.address]);
 
   const loadPosition = async (overrideId?: string) => {
     const id = (overrideId ?? loanInput).trim();
@@ -78,13 +119,47 @@ export function MyPodView({
     }
   };
 
+  // Auto-load Pod #1 on first visit so the readout is immediately useful.
+  useEffect(() => {
+    void loadPosition('1');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFund = async () => {
+    if (!wallet) return;
+    setFunding(true);
+    setActionError(null);
+    try {
+      await fundTestnetAccount(wallet.address);
+      await refreshAccount(wallet.address);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFunding(false);
+    }
+  };
+
+  const copyText = async (val: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      setCopiedKey(null);
+    }
+  };
+
   const runSignedAction = async (
     label: string,
     buildOp: (address: string) => ReturnType<typeof client.buildReconcileOp>,
     afterRefreshLoanId?: string,
   ) => {
     if (!wallet) {
-      setActionError('Connect Varial on Stellar Testnet first to sign transactions.');
+      setActionError('Connect Varial on Stellar Testnet in Step 1 first.');
+      return;
+    }
+    if (acctInfo && !acctInfo.exists) {
+      setActionError('Fund your wallet with Friendbot in Step 1 before signing transactions.');
       return;
     }
     setBusyAction(label);
@@ -93,6 +168,7 @@ export function MyPodView({
       const op = buildOp(wallet.address);
       const res = await signAndSubmitOp(wallet.address, op);
       setTxNotice({ label, hash: res.hash });
+      await refreshAccount(wallet.address);
 
       if (label === 'Create Pod' && Array.isArray(res.returnValue) && res.returnValue.length >= 1) {
         await loadPosition(String(res.returnValue[0]));
@@ -119,9 +195,9 @@ export function MyPodView({
         return;
       }
 
-      const id = loanInput.trim();
+      const id = pos ? pos.loanId.toString() : loanInput.trim();
       if (!/^\d+$/.test(id)) {
-        setActionError('Enter a numeric loan ID first.');
+        setActionError('Load a pod first so we know which loan ID to update.');
         return;
       }
 
@@ -158,54 +234,48 @@ export function MyPodView({
     }
   };
 
+  const walletFunded = Boolean(wallet && acctInfo?.exists);
+  const tokenBalance = (code: string) => {
+    const match = acctInfo?.balances.find((b) => b.code === code);
+    return match ? match.balance : '0';
+  };
+  const activeTokenBal =
+    selectedAsset === 'custom' ? null : tokenBalance(selectedAsset);
+  const isPodOwner = Boolean(wallet && pos && pos.owner === wallet.address);
+
   return (
     <section className="view-stack" aria-label="My Pod live desk">
       <div className="page-head">
         <div>
           <p className="kicker">My Pod · Stellar Testnet</p>
-          <h1 className="page-title">Inspect or manage a pod live.</h1>
+          <h1 className="page-title">Inspect a pod or run your own.</h1>
           <p className="page-lead">
-            Query any loan directly from Testnet RPC without a wallet, or connect Varial to sign transactions. Form inputs stay local to this browser until you submit.
+            A pod is a dedicated Soroban contract that holds one borrower's collateral. Inspect the deployed Testnet pods on the right immediately, or follow steps 1 to 4 on the left to deploy and manage your own.
           </p>
         </div>
       </div>
 
-      {/* Activation readiness derived from live state */}
+      {/* Live readiness strip */}
       <div className="readiness-strip" aria-label="Pod readiness">
-        <div className={`readiness-item ${wallet ? 'is-done' : 'is-next'}`}>
+        <div className={`readiness-item ${walletFunded ? 'is-done' : 'is-next'}`}>
           <span className="readiness-dot" aria-hidden="true" />
-          <span>{wallet ? `Wallet: ${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}` : 'Wallet not connected (read-only)'}</span>
+          <span>
+            {!wallet
+              ? '1. Connect Varial'
+              : acctLoading
+                ? '1. Checking Testnet balance...'
+                : acctInfo?.exists
+                  ? `1. Funded (${Number(acctInfo.xlm).toFixed(1)} XLM)`
+                  : '1. Wallet unfunded (Account not found)'}
+          </span>
         </div>
-        <div className={`readiness-item ${pos ? 'is-done' : wallet ? 'is-next' : ''}`}>
+        <div className={`readiness-item ${pos ? 'is-done' : walletFunded ? 'is-next' : ''}`}>
           <span className="readiness-dot" aria-hidden="true" />
-          <span>{pos ? `Pod #${pos.loanId.toString()} loaded` : 'No pod loaded'}</span>
+          <span>{pos ? `2. Viewing Pod #${pos.loanId.toString()}` : '2. Pick or create a pod'}</span>
         </div>
         <div className={`readiness-item ${txNotice ? 'is-done' : ''}`}>
           <span className="readiness-dot" aria-hidden="true" />
-          <span>{txNotice ? `Tx proof: ${txNotice.label}` : 'No tx submitted this session'}</span>
-        </div>
-      </div>
-
-      <div className="notice-bar">
-        <span>
-          {wallet
-            ? `Signer ready: Varial on ${wallet.network}. Keys stay inside the extension.`
-            : 'Signing uses Varial on Testnet. MetaMask Stellar is Pubnet-only (connect-stellar#19).'}
-        </span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <PushButton variant={wallet ? 'cream' : 'violet'} size="sm" disabled={connecting} onClick={onConnectWallet}>
-            {connecting ? 'Connecting...' : wallet ? 'Disconnect Varial' : 'Connect Varial'}
-          </PushButton>
-          <PushButton
-            variant="cream"
-            size="sm"
-            onClick={() => {
-              const res = checkWalletNetworkCompatibility('metamask', 'testnet');
-              setMetaMaskNotice(res.reason ?? 'Supported.');
-            }}
-          >
-            Check MetaMask Guard
-          </PushButton>
+          <span>{txNotice ? `3. Proof: ${txNotice.label}` : '3. No tx submitted this session'}</span>
         </div>
       </div>
 
@@ -230,175 +300,364 @@ export function MyPodView({
       )}
 
       <div className="desk-grid">
-        <article className="slab-cream" style={{ display: 'grid', gap: 18 }}>
-          <span className="kicker">Read live position (no wallet required)</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <PushButton size="sm" variant={loanInput === '1' && pos?.loanId === 1n ? 'violet' : 'cream'} onClick={() => loadPosition('1')}>
-              Pod #1 · tTBILL
-            </PushButton>
-            <PushButton size="sm" variant={loanInput === '2' && pos?.loanId === 2n ? 'violet' : 'cream'} onClick={() => loadPosition('2')}>
-              Pod #2 · Frozen
-            </PushButton>
-            <PushButton size="sm" variant={loanInput === '3' && pos?.loanId === 3n ? 'violet' : 'cream'} onClick={() => loadPosition('3')}>
-              Pod #3 · tEUR
-            </PushButton>
-          </div>
-
-          <div className="field">
-            <label htmlFor="loan-id" className="kicker">Loan ID</label>
-            <input
-              id="loan-id"
-              className="input"
-              value={loanInput}
-              onChange={(e) => setLoanInput(e.target.value)}
-              placeholder="1"
-            />
-          </div>
-
-          <PushButton variant="volt" disabled={loading} onClick={() => loadPosition()}>
-            {loading ? 'Syncing RPC...' : 'Read Live Pod State'}
-          </PushButton>
-
-          <hr className="slab-divider" />
-
-          <span className="kicker">Signed pod actions (requires Varial on Testnet)</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {(['tTBILL', 'tEUR', 'custom'] as const).map((choice) => (
-              <PushButton
-                key={choice}
-                size="sm"
-                variant={selectedAsset === choice ? 'violet' : 'cream'}
-                onClick={() => setSelectedAsset(choice)}
-              >
-                {choice === 'custom' ? 'Custom SAC' : choice}
-              </PushButton>
-            ))}
-          </div>
-
-          {selectedAsset === 'custom' && (
-            <div className="field">
-              <label htmlFor="custom-sac" className="kicker">Custom Regulated SAC (C...)</label>
-              <input
-                id="custom-sac"
-                className="input"
-                value={customSac}
-                onChange={(e) => setCustomSac(e.target.value)}
-                placeholder={manifest.assets.tTBILL.contractId}
-              />
+        {/* LEFT COLUMN: Clear 1 -> 2 -> 3 -> 4 guided flow */}
+        <div className="flow-stack">
+          {/* Step 1: Wallet & Friendbot */}
+          <article className="slab-cream flow-card">
+            <div className="flow-head">
+              <span className="step-num">1</span>
+              <div>
+                <strong>Connect &amp; fund your Testnet wallet</strong>
+                <p className="flow-sub">
+                  New Varial Testnet accounts do not exist on-chain yet, which causes "Account not found". Fund once with Friendbot to get free Testnet XLM for fees.
+                </p>
+              </div>
             </div>
-          )}
 
-          <div className="field">
-            <label htmlFor="action-amount" className="kicker">Amount (up to 7 decimals)</label>
-            <input
-              id="action-amount"
-              className="input"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder="100"
-            />
-          </div>
+            <div className="flow-actions">
+              <PushButton variant={wallet ? 'cream' : 'volt'} size="sm" disabled={connecting} onClick={onConnectWallet}>
+                {connecting ? 'Connecting...' : wallet ? 'Disconnect Varial' : 'Connect Varial'}
+              </PushButton>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <PushButton size="sm" variant="volt" disabled={busyAction !== null} onClick={() => handleAction('create')}>
-              {busyAction === 'Create Pod' ? 'Signing...' : 'Create Pod'}
-            </PushButton>
-            <PushButton size="sm" variant="cream" disabled={busyAction !== null} onClick={() => handleAction('deposit')}>
-              {busyAction === 'Deposit' ? 'Signing...' : 'Deposit'}
-            </PushButton>
-            <PushButton size="sm" variant="cream" disabled={busyAction !== null} onClick={() => handleAction('borrow')}>
-              {busyAction === 'Borrow tUSDC' ? 'Signing...' : 'Borrow tUSDC'}
-            </PushButton>
-            <PushButton size="sm" variant="cream" disabled={busyAction !== null} onClick={() => handleAction('repay')}>
-              {busyAction === 'Repay via W-address' ? 'Signing...' : 'Repay W...'}
-            </PushButton>
-            <PushButton size="sm" variant="cream" disabled={busyAction !== null} onClick={() => handleAction('withdraw')}>
-              {busyAction === 'Withdraw' ? 'Signing...' : 'Withdraw'}
-            </PushButton>
-            <PushButton size="sm" variant="cream" disabled={busyAction !== null} onClick={() => handleAction('pin')}>
-              {busyAction === 'Pin to Immutable Wasm' ? 'Signing...' : 'Pin to Wasm'}
-            </PushButton>
-            <PushButton size="sm" variant="violet" disabled={busyAction !== null} onClick={() => handleAction('reconcile')}>
-              {busyAction === 'Reconcile' ? 'Signing...' : 'Reconcile'}
-            </PushButton>
-          </div>
+              {wallet && !acctInfo?.exists && !acctLoading && (
+                <PushButton variant="volt" size="sm" disabled={funding} onClick={handleFund}>
+                  {funding ? 'Funding...' : 'Fund with Friendbot (Free XLM)'}
+                </PushButton>
+              )}
 
-          {actionError && (
-            <p role="alert" style={{ margin: 0, color: 'var(--quarantined-fg)', fontSize: 14 }}>
-              {actionError}
-            </p>
-          )}
-        </article>
+              {wallet && (
+                <PushButton variant="cream" size="sm" disabled={acctLoading} onClick={() => refreshAccount(wallet.address)}>
+                  {acctLoading ? 'Checking...' : 'Refresh Balance'}
+                </PushButton>
+              )}
 
-        <article className="slab-violet" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-          <div className="slab-top-row">
-            <span className="kicker kicker-on-slab">
-              {loading
-                ? 'Syncing from Testnet RPC...'
-                : pos
-                  ? `Pod #${pos.loanId.toString()} · v${podVer ?? '?'}`
-                  : 'No pod loaded'}
-            </span>
-            {!loading && pos && <StatusChip status={pos.status} onSlab />}
-          </div>
+              <PushButton
+                variant="cream"
+                size="sm"
+                onClick={() => {
+                  const res = checkWalletNetworkCompatibility('metamask', 'testnet');
+                  setMetaMaskNotice(res.reason ?? 'Supported.');
+                }}
+              >
+                MetaMask Check
+              </PushButton>
+            </div>
 
-          {loading ? (
-            <div aria-busy="true" aria-label="Loading pod state">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="row-kv">
-                  <span className="skeleton skeleton-label" />
-                  <span className="skeleton skeleton-val" />
-                </div>
+            {wallet && acctInfo && (
+              <div className="wallet-meta mono">
+                {acctInfo.exists
+                  ? `XLM: ${Number(acctInfo.xlm).toFixed(2)}  |  tTBILL: ${tokenBalance('tTBILL')}  |  tEUR: ${tokenBalance('tEUR')}  |  tUSDC: ${tokenBalance('tUSDC')}`
+                  : `Address ${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)} is not on Testnet yet. Click "Fund with Friendbot" above.`}
+              </div>
+            )}
+            {acctError && <p className="inline-err" role="alert">{acctError}</p>}
+          </article>
+
+          {/* Step 2: Honest token setup explanation */}
+          <article className="slab-cream flow-card">
+            <div className="flow-head">
+              <span className="step-num">2</span>
+              <div>
+                <strong>Choose collateral &amp; understand test tokens</strong>
+                <p className="flow-sub">
+                  You only need XLM to create a pod in Step 3. To deposit collateral later, note that <code>tTBILL</code> and <code>tEUR</code> are <code>AUTH_REQUIRED</code> regulated Testnet assets controlled by the demo issuer. We keep issuer keys out of the browser, so you cannot self-mint them here.
+                </p>
+              </div>
+            </div>
+
+            <div className="flow-actions">
+              {(['tTBILL', 'tEUR', 'custom'] as const).map((choice) => (
+                <PushButton
+                  key={choice}
+                  size="sm"
+                  variant={selectedAsset === choice ? 'violet' : 'cream'}
+                  onClick={() => setSelectedAsset(choice)}
+                >
+                  {choice === 'custom' ? 'Use My Own SAC' : choice}
+                </PushButton>
               ))}
             </div>
-          ) : loadError ? (
-            <div style={{ display: 'grid', gap: 12, paddingTop: 8 }} role="alert">
-              <p style={{ margin: 0, color: 'var(--quarantined-on-slab)', fontSize: 14 }}>
-                Could not load Loan #{loanInput}: {loadError}
-              </p>
+
+            {selectedAsset === 'custom' ? (
+              <div className="field">
+                <label htmlFor="custom-sac" className="kicker">Your regulated Testnet SAC address (C...)</label>
+                <input
+                  id="custom-sac"
+                  className="input"
+                  value={customSac}
+                  onChange={(e) => setCustomSac(e.target.value)}
+                  placeholder="C..."
+                />
+                <span className="flow-sub">
+                  Bring your own Testnet issuer so you can authorize trustlines, mint collateral, and test deposits or clawbacks end-to-end.
+                </span>
+              </div>
+            ) : (
+              <div className="asset-box">
+                <div className="asset-box-row">
+                  <span>{selectedAsset} issuer</span>
+                  <button
+                    type="button"
+                    className="copy-inline copy-dark"
+                    onClick={() => copyText(manifest.assets[selectedAsset].issuer, 'issuer')}
+                  >
+                    <span>{copiedKey === 'issuer' ? 'Copied' : `${manifest.assets[selectedAsset].issuer.slice(0, 8)}...${manifest.assets[selectedAsset].issuer.slice(-6)}`}</span>
+                    <CopyIcon size={13} />
+                  </button>
+                </div>
+                <div className="asset-box-row">
+                  <span>Your {selectedAsset} balance</span>
+                  <span className="num">{wallet ? (activeTokenBal ?? '0') : 'Connect wallet'}</span>
+                </div>
+                <p className="flow-sub" style={{ marginTop: 6 }}>
+                  To mint demo <code>tTBILL</code>/<code>tEUR</code> via CLI, run <code>scripts/demo.mjs</code> locally, or inspect Pod #1/#2/#3 on the right with zero setup.
+                </p>
+              </div>
+            )}
+          </article>
+
+          {/* Step 3: Create your pod */}
+          <article className="slab-cream flow-card">
+            <div className="flow-head">
+              <span className="step-num">3</span>
               <div>
-                <PushButton size="sm" variant="outline-light" onClick={() => loadPosition(loanInput)}>
-                  Retry RPC Read
+                <strong>Create your segregated pod</strong>
+                <p className="flow-sub">
+                  Deploys a new CAP-85 pod contract for your wallet and assigns a loan ID. Costs ~0.062 XLM on Testnet and does not require collateral tokens yet.
+                </p>
+              </div>
+            </div>
+
+            <div className="flow-actions">
+              <PushButton
+                size="sm"
+                variant="volt"
+                disabled={!walletFunded || busyAction !== null}
+                onClick={() => handleAction('create')}
+              >
+                {busyAction === 'Create Pod' ? 'Signing...' : `Create ${selectedAsset === 'custom' ? 'Custom' : selectedAsset} Pod`}
+              </PushButton>
+              {!walletFunded && (
+                <span className="kicker">Requires funded wallet from Step 1</span>
+              )}
+            </div>
+          </article>
+
+          {/* Step 4: Guided action rows */}
+          <article className="slab-cream flow-card">
+            <div className="flow-head">
+              <span className="step-num">4</span>
+              <div>
+                <strong>Run pod actions in order</strong>
+                <p className="flow-sub">
+                  Actions below apply to the currently loaded pod ({pos ? `Pod #${pos.loanId.toString()}` : 'none loaded'}).
+                </p>
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="action-amount" className="kicker">Amount for deposit, borrow, repay, or withdraw</label>
+              <input
+                id="action-amount"
+                className="input"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder="100"
+              />
+            </div>
+
+            <div className="action-list">
+              <div className="action-row">
+                <div>
+                  <strong>Deposit collateral</strong>
+                  <span className="flow-sub">Move regulated tokens from your wallet into the pod.</span>
+                </div>
+                <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || !isPodOwner || busyAction !== null} onClick={() => handleAction('deposit')}>
+                  {busyAction === 'Deposit' ? 'Signing...' : 'Deposit'}
+                </PushButton>
+              </div>
+
+              <div className="action-row">
+                <div>
+                  <strong>Borrow tUSDC</strong>
+                  <span className="flow-sub">Draw cash up to 50% of recorded collateral value.</span>
+                </div>
+                <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || !isPodOwner || busyAction !== null} onClick={() => handleAction('borrow')}>
+                  {busyAction === 'Borrow tUSDC' ? 'Signing...' : 'Borrow'}
+                </PushButton>
+              </div>
+
+              <div className="action-row">
+                <div>
+                  <strong>Repay via W... address</strong>
+                  <span className="flow-sub">Send tUSDC into the shared pool tagged to this loan ID.</span>
+                </div>
+                <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || busyAction !== null} onClick={() => handleAction('repay')}>
+                  {busyAction === 'Repay via W-address' ? 'Signing...' : 'Repay'}
+                </PushButton>
+              </div>
+
+              <div className="action-row">
+                <div>
+                  <strong>Withdraw collateral</strong>
+                  <span className="flow-sub">Pull collateral back out after debt is repaid.</span>
+                </div>
+                <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || !isPodOwner || busyAction !== null} onClick={() => handleAction('withdraw')}>
+                  {busyAction === 'Withdraw' ? 'Signing...' : 'Withdraw'}
+                </PushButton>
+              </div>
+
+              <div className="action-row">
+                <div>
+                  <strong>Pin to immutable Wasm</strong>
+                  <span className="flow-sub">Owner-only opt-out that locks this pod against fleet upgrades.</span>
+                </div>
+                <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || !isPodOwner || busyAction !== null} onClick={() => handleAction('pin')}>
+                  {busyAction === 'Pin to Immutable Wasm' ? 'Signing...' : 'Pin'}
+                </PushButton>
+              </div>
+
+              <div className="action-row">
+                <div>
+                  <strong>Reconcile status</strong>
+                  <span className="flow-sub">Anyone can call this to sync issuer freezes or clawbacks on-chain.</span>
+                </div>
+                <PushButton size="sm" variant="violet" disabled={!walletFunded || !pos || busyAction !== null} onClick={() => handleAction('reconcile')}>
+                  {busyAction === 'Reconcile' ? 'Signing...' : 'Reconcile'}
                 </PushButton>
               </div>
             </div>
-          ) : !pos ? (
-            <p className="slab-note" style={{ marginTop: 8 }}>
-              Choose Pod #1, Pod #2, or Pod #3 on the left to fetch live Protocol 30 state from soroban-testnet.stellar.org. Your existing pods stay safe even if a read fails.
-            </p>
-          ) : (
-            <div>
-              <div className="row-kv">
-                <span>Pod address</span>
-                <span className="mono" style={{ fontSize: 12 }}>{pos.pod.slice(0, 10)}...{pos.pod.slice(-6)}</span>
-              </div>
-              <div className="row-kv">
-                <span>Owner</span>
-                <span className="mono" style={{ fontSize: 12 }}>{pos.owner.slice(0, 8)}...{pos.owner.slice(-6)}</span>
-              </div>
-              <div className="row-kv">
-                <span>Recorded collateral</span>
-                <span className="num">{formatUnits(pos.recordedCollateral)}</span>
-              </div>
-              <div className="row-kv">
-                <span>Clawed back</span>
-                <span className="num" style={{ color: pos.clawedBack > 0n ? 'var(--quarantined-on-slab)' : undefined }}>
-                  {formatUnits(pos.clawedBack)}
-                </span>
-              </div>
-              <div className="row-kv">
-                <span>Debt (tUSDC)</span>
-                <span className="num">{formatUnits(pos.debt)}</span>
-              </div>
-              <div className="row-kv">
-                <span>CAP-84 W-address</span>
-                <span className="mono" style={{ fontSize: 12 }}>
-                  {client.repaymentAddress(pos.loanId).slice(0, 12)}...{client.repaymentAddress(pos.loanId).slice(-6)}
-                </span>
-              </div>
+
+            {wallet && pos && !isPodOwner && (
+              <p className="kicker">
+                Viewing someone else's pod. You can still run Reconcile or Repay, but owner actions require Pod #{pos.loanId.toString()}'s owner wallet.
+              </p>
+            )}
+
+            {actionError && (
+              <p className="inline-err" role="alert">{actionError}</p>
+            )}
+          </article>
+        </div>
+
+        {/* RIGHT COLUMN: Sticky Live Pod Inspector */}
+        <aside className="inspector-sticky">
+          <article className="slab-cream" style={{ display: 'grid', gap: 12, marginBottom: 16 }}>
+            <span className="kicker">Inspect live Testnet pods (no wallet needed)</span>
+            <div className="preset-grid">
+              {PRESET_PODS.map((p) => {
+                const selected = pos?.loanId.toString() === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`preset-btn ${selected ? 'is-selected' : ''}`}
+                    onClick={() => loadPosition(p.id)}
+                  >
+                    <strong>{p.label}</strong>
+                    <span>{p.detail}</span>
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </article>
+
+            <div className="lookup-row">
+              <input
+                aria-label="Lookup loan ID"
+                className="input"
+                value={loanInput}
+                onChange={(e) => setLoanInput(e.target.value)}
+                placeholder="Loan ID (e.g. 1)"
+              />
+              <PushButton size="sm" variant="violet" disabled={loading} onClick={() => loadPosition()}>
+                {loading ? 'Loading...' : 'Load ID'}
+              </PushButton>
+            </div>
+          </article>
+
+          <article className="slab-violet" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+            <div className="slab-top-row">
+              <span className="kicker kicker-on-slab">
+                {loading
+                  ? 'Reading soroban-testnet.stellar.org...'
+                  : pos
+                    ? `Pod #${pos.loanId.toString()} · Wasm v${podVer ?? '?'}`
+                    : 'No pod loaded'}
+              </span>
+              {!loading && pos && <StatusChip status={pos.status} onSlab />}
+            </div>
+
+            {loading ? (
+              <div aria-busy="true" aria-label="Loading pod state">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div key={idx} className="row-kv">
+                    <span className="skeleton skeleton-label" />
+                    <span className="skeleton skeleton-val" />
+                  </div>
+                ))}
+              </div>
+            ) : loadError ? (
+              <div style={{ display: 'grid', gap: 12, paddingTop: 8 }} role="alert">
+                <p style={{ margin: 0, color: 'var(--quarantined-on-slab)', fontSize: 14 }}>
+                  Could not load Loan #{loanInput}: {loadError}
+                </p>
+                <div>
+                  <PushButton size="sm" variant="outline-light" onClick={() => loadPosition(loanInput)}>
+                    Retry RPC Read
+                  </PushButton>
+                </div>
+              </div>
+            ) : pos ? (
+              <div>
+                <div className="row-kv">
+                  <span>Pod contract</span>
+                  <button
+                    type="button"
+                    className="copy-inline mono"
+                    style={{ fontSize: 12 }}
+                    onClick={() => copyText(pos.pod, 'pod')}
+                  >
+                    <span>{copiedKey === 'pod' ? 'Copied' : `${pos.pod.slice(0, 8)}...${pos.pod.slice(-6)}`}</span>
+                    <CopyIcon size={12} />
+                  </button>
+                </div>
+                <div className="row-kv">
+                  <span>Owner wallet</span>
+                  <span className="mono" style={{ fontSize: 12 }}>{pos.owner.slice(0, 8)}...{pos.owner.slice(-6)}</span>
+                </div>
+                <div className="row-kv">
+                  <span>Recorded collateral</span>
+                  <span className="num">{formatUnits(pos.recordedCollateral)}</span>
+                </div>
+                <div className="row-kv">
+                  <span>Clawed back by issuer</span>
+                  <span className="num" style={{ color: pos.clawedBack > 0n ? 'var(--quarantined-on-slab)' : undefined }}>
+                    {formatUnits(pos.clawedBack)}
+                  </span>
+                </div>
+                <div className="row-kv">
+                  <span>Debt owed (tUSDC)</span>
+                  <span className="num">{formatUnits(pos.debt)}</span>
+                </div>
+                <div className="row-kv">
+                  <span>Repayment W-address</span>
+                  <button
+                    type="button"
+                    className="copy-inline mono"
+                    style={{ fontSize: 12 }}
+                    onClick={() => copyText(client.repaymentAddress(pos.loanId), 'waddr')}
+                  >
+                    <span>{copiedKey === 'waddr' ? 'Copied' : `${client.repaymentAddress(pos.loanId).slice(0, 10)}...${client.repaymentAddress(pos.loanId).slice(-6)}`}</span>
+                    <CopyIcon size={12} />
+                  </button>
+                </div>
+                <p className="slab-note" style={{ marginTop: 12, fontSize: 13 }}>
+                  Pod #1 shows 0.00 collateral because its 500.00 tTBILL was withdrawn intact after the Attack Lab test. Pod #2 shows 400.00 clawed back and Quarantined status.
+                </p>
+              </div>
+            ) : null}
+          </article>
+        </aside>
       </div>
     </section>
   );

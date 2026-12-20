@@ -946,12 +946,165 @@ a {
   background: var(--active-on-slab);
 }
 
+/* My Pod guided 1-4 flow & sticky inspector */
+.flow-stack {
+  display: grid;
+  gap: 18px;
+}
+
+.flow-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+
+.flow-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.flow-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.flow-sub code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.flow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wallet-meta {
+  padding: 10px 12px;
+  border: 1.5px solid rgba(23, 17, 36, 0.2);
+  border-radius: var(--r-btn);
+  background: rgba(255, 226, 190, 0.45);
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.inline-err {
+  margin: 0;
+  color: var(--quarantined-fg);
+  font-size: 13.5px;
+}
+
+.asset-box {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1.5px solid rgba(23, 17, 36, 0.16);
+  border-radius: var(--r-btn);
+  background: rgba(255, 226, 190, 0.32);
+}
+
+.asset-box-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.action-list {
+  display: grid;
+  gap: 2px;
+}
+
+.action-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1.5px solid rgba(23, 17, 36, 0.12);
+}
+
+.action-row:first-child {
+  border-top: 0;
+}
+
+.action-row > div {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.inspector-sticky {
+  align-self: start;
+}
+
+@media (min-width: 860px) {
+  .inspector-sticky {
+    position: sticky;
+    top: 96px;
+  }
+}
+
+.preset-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.preset-btn {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-btn);
+  background: var(--bg-apricot);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: 400 13px/1.3 var(--font-body);
+  box-shadow: 2px 2px 0 var(--ink);
+  transition: background-color 140ms ease;
+}
+
+.preset-btn:hover:not(.is-selected) {
+  background: #f5d3ab;
+}
+
+.preset-btn.is-selected {
+  background: var(--sheet-cream);
+  border-color: var(--slab-violet);
+}
+
+.preset-btn strong {
+  font-size: 14px;
+}
+
+.preset-btn span {
+  color: var(--ink-muted);
+}
+
+.lookup-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.lookup-row .input {
+  min-height: 40px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
   }
   .btn,
-  .step-btn {
+  .step-btn,
+  .preset-btn {
     transition: none;
   }
 }
