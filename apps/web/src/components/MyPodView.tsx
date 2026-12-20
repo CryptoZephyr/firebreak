@@ -6,7 +6,10 @@ import {
 } from 'firebreak-client';
 import manifest from '../data/testnet.json';
 import {
+  addAssetTrustlines,
   checkTestnetAccount,
+  faucetAuthorizePod,
+  faucetMint,
   fundTestnetAccount,
   signAndSubmitOp,
   type TestnetAccountInfo,
@@ -136,6 +139,56 @@ export function MyPodView({
       setActionError(e instanceof Error ? e.message : String(e));
     } finally {
       setFunding(false);
+    }
+  };
+
+  const handleAddTrustlines = async () => {
+    if (!wallet) return;
+    setBusyAction('Add Trustlines');
+    setActionError(null);
+    try {
+      const hash = await addAssetTrustlines(wallet.address, [
+        { code: 'tTBILL', issuer: manifest.assets.tTBILL.issuer },
+        { code: 'tEUR', issuer: manifest.assets.tEUR.issuer },
+        { code: 'tUSDC', issuer: manifest.assets.tUSDC.issuer },
+      ]);
+      setTxNotice({ label: 'Add Trustlines (tTBILL, tEUR, tUSDC)', hash });
+      await refreshAccount(wallet.address);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleMint = async (asset: 'tTBILL' | 'tEUR' | 'tUSDC') => {
+    if (!wallet) return;
+    setBusyAction(`Mint ${asset}`);
+    setActionError(null);
+    try {
+      const res = await faucetMint(wallet.address, asset, 1000);
+      setTxNotice({ label: `Minted ${res.amount} ${res.asset}`, hash: res.txHash });
+      await refreshAccount(wallet.address);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAuthorizePod = async () => {
+    if (!pos) return;
+    const assetCode: 'tTBILL' | 'tEUR' = selectedAsset === 'tEUR' ? 'tEUR' : 'tTBILL';
+    setBusyAction('Authorize Pod');
+    setActionError(null);
+    try {
+      const res = await faucetAuthorizePod(pos.loanId.toString(), pos.pod, assetCode);
+      setTxNotice({ label: `Authorized Pod #${pos.loanId.toString()}`, hash: res.txHash });
+      await loadPosition(pos.loanId.toString());
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -353,14 +406,14 @@ export function MyPodView({
             {acctError && <p className="inline-err" role="alert">{acctError}</p>}
           </article>
 
-          {/* Step 2: Honest token setup explanation */}
+          {/* Step 2: Trustlines & Testnet Faucet */}
           <article className="slab-cream flow-card">
             <div className="flow-head">
               <span className="step-num">2</span>
               <div>
-                <strong>Choose collateral &amp; understand test tokens</strong>
+                <strong>Add trustlines &amp; mint Testnet tokens</strong>
                 <p className="flow-sub">
-                  You only need XLM to create a pod in Step 3. To deposit collateral later, note that <code>tTBILL</code> and <code>tEUR</code> are <code>AUTH_REQUIRED</code> regulated Testnet assets controlled by the demo issuer. We keep issuer keys out of the browser, so you cannot self-mint them here.
+                  Add trustlines once in Varial, then mint free Testnet <code>tTBILL</code>, <code>tEUR</code>, or <code>tUSDC</code> straight from our server faucet. Issuer keys stay strictly server-side.
                 </p>
               </div>
             </div>
@@ -409,21 +462,47 @@ export function MyPodView({
                   <span>Your {selectedAsset} balance</span>
                   <span className="num">{wallet ? (activeTokenBal ?? '0') : 'Connect wallet'}</span>
                 </div>
-                <p className="flow-sub" style={{ marginTop: 6 }}>
-                  To mint demo <code>tTBILL</code>/<code>tEUR</code> via CLI, run <code>scripts/demo.mjs</code> locally, or inspect Pod #1/#2/#3 on the right with zero setup.
-                </p>
+                <div className="flow-actions" style={{ marginTop: 8 }}>
+                  <PushButton
+                    size="sm"
+                    variant="violet"
+                    disabled={!walletFunded || busyAction !== null}
+                    onClick={handleAddTrustlines}
+                  >
+                    {busyAction === 'Add Trustlines' ? 'Signing...' : 'Add Trustlines (Varial)'}
+                  </PushButton>
+                  <PushButton
+                    size="sm"
+                    variant="volt"
+                    disabled={!walletFunded || busyAction !== null}
+                    onClick={() => handleMint(selectedAsset)}
+                  >
+                    {busyAction === `Mint ${selectedAsset}` ? 'Minting...' : `Mint 1,000 ${selectedAsset}`}
+                  </PushButton>
+                  <PushButton
+                    size="sm"
+                    variant="cream"
+                    disabled={!walletFunded || busyAction !== null}
+                    onClick={() => handleMint('tUSDC')}
+                  >
+                    {busyAction === 'Mint tUSDC' ? 'Minting...' : 'Mint 1,000 tUSDC'}
+                  </PushButton>
+                </div>
+                {!walletFunded && (
+                  <span className="kicker" style={{ marginTop: 4 }}>Connect &amp; fund your wallet in Step 1 to mint.</span>
+                )}
               </div>
             )}
           </article>
 
-          {/* Step 3: Create your pod */}
+          {/* Step 3: Create & authorize your pod */}
           <article className="slab-cream flow-card">
             <div className="flow-head">
               <span className="step-num">3</span>
               <div>
-                <strong>Create your segregated pod</strong>
+                <strong>Create &amp; authorize your pod</strong>
                 <p className="flow-sub">
-                  Deploys a new CAP-85 pod contract for your wallet and assigns a loan ID. Costs ~0.062 XLM on Testnet and does not require collateral tokens yet.
+                  Creates a CAP-85 pod in <code>PendingApproval</code> status (~0.062 XLM). Then click Authorize Pod so the server issuer approves it for deposits.
                 </p>
               </div>
             </div>
@@ -437,6 +516,16 @@ export function MyPodView({
               >
                 {busyAction === 'Create Pod' ? 'Signing...' : `Create ${selectedAsset === 'custom' ? 'Custom' : selectedAsset} Pod`}
               </PushButton>
+              {pos && pos.status === 'PendingApproval' && selectedAsset !== 'custom' && (
+                <PushButton
+                  size="sm"
+                  variant="violet"
+                  disabled={busyAction !== null}
+                  onClick={handleAuthorizePod}
+                >
+                  {busyAction === 'Authorize Pod' ? 'Authorizing...' : `Authorize Pod #${pos.loanId.toString()}`}
+                </PushButton>
+              )}
               {!walletFunded && (
                 <span className="kicker">Requires funded wallet from Step 1</span>
               )}

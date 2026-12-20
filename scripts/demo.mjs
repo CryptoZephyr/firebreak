@@ -183,9 +183,15 @@ function decodeMuxedIdFromMeta(resultMetaXdr) {
 
 async function main() {
   console.log('=== Firebreak Protocol 30 Testnet Deployment & Verification ===');
-  const issuer = Keypair.random();
-  const cashIssuer = Keypair.random();
-  const admin = Keypair.random();
+  const issuer = process.env.FIREBREAK_TESTNET_ISSUER_SECRET
+    ? Keypair.fromSecret(process.env.FIREBREAK_TESTNET_ISSUER_SECRET)
+    : Keypair.random();
+  const cashIssuer = process.env.FIREBREAK_TESTNET_CASH_ISSUER_SECRET
+    ? Keypair.fromSecret(process.env.FIREBREAK_TESTNET_CASH_ISSUER_SECRET)
+    : Keypair.random();
+  const admin = process.env.FIREBREAK_TESTNET_ADMIN_SECRET
+    ? Keypair.fromSecret(process.env.FIREBREAK_TESTNET_ADMIN_SECRET)
+    : Keypair.random();
   const alice = Keypair.random();
   const bob = Keypair.random();
   const liquidator = Keypair.random();

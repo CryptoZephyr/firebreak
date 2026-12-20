@@ -1,5 +1,8 @@
 import {
+  Asset,
+  Horizon,
   Networks,
+  Operation,
   TransactionBuilder,
   rpc,
   scValToNative,
@@ -97,6 +100,80 @@ export async function fundTestnetAccount(address: string): Promise<void> {
     const text = await res.text().catch(() => '');
     throw new Error(text || `Friendbot funding failed (HTTP ${res.status}).`);
   }
+}
+
+export async function addAssetTrustlines(
+  address: string,
+  assets: { code: string; issuer: string }[],
+  networkPassphrase = Networks.TESTNET,
+): Promise<string> {
+  const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
+  const account = await horizon.loadAccount(address);
+  const builder = new TransactionBuilder(account, {
+    fee: '100000',
+    networkPassphrase,
+  });
+  for (const item of assets) {
+    builder.addOperation(
+      Operation.changeTrust({ asset: new Asset(item.code, item.issuer) }),
+    );
+  }
+  const rawTx = builder.setTimeout(60).build();
+  const signed = await signTransaction(rawTx.toXDR(), {
+    networkPassphrase,
+    address,
+  });
+  if (signed.error || !signed.signedTxXdr) {
+    throw new Error(
+      typeof signed.error === 'string' ? signed.error : 'Trustline signing was cancelled.',
+    );
+  }
+  const tx = TransactionBuilder.fromXDR(signed.signedTxXdr, networkPassphrase);
+  const submitted = await horizon.submitTransaction(tx);
+  return submitted.hash;
+}
+
+export async function faucetMint(
+  address: string,
+  asset: 'tTBILL' | 'tEUR' | 'tUSDC',
+  amount = 1000,
+): Promise<{ txHash: string; asset: string; amount: number }> {
+  const res = await fetch('/api/faucet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'mint', address, asset, amount }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    txHash?: string;
+    asset?: string;
+    amount?: number;
+  };
+  if (!res.ok || !data.txHash) {
+    throw new Error(data.error || `Faucet mint failed (HTTP ${res.status}).`);
+  }
+  return { txHash: data.txHash, asset: data.asset ?? asset, amount: data.amount ?? amount };
+}
+
+export async function faucetAuthorizePod(
+  loanId: string,
+  podAddress: string,
+  asset: 'tTBILL' | 'tEUR',
+): Promise<{ txHash: string; status: string }> {
+  const res = await fetch('/api/faucet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'authorize_pod', loanId, podAddress, asset }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    txHash?: string;
+    status?: string;
+  };
+  if (!res.ok || !data.txHash) {
+    throw new Error(data.error || `Pod authorization failed (HTTP ${res.status}).`);
+  }
+  return { txHash: data.txHash, status: data.status ?? 'Active' };
 }
 
 export function formatRpcError(raw: string): string {
