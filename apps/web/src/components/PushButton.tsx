@@ -23,15 +23,6 @@ export function PushButton({
     <motion.button
       type="button"
       disabled={disabled}
-      whileHover={
-        disabled
-          ? undefined
-          : {
-              x: -1,
-              y: -1,
-              boxShadow: size === 'sm' ? '4px 4px 0 #171124' : '5px 5px 0 #171124',
-            }
-      }
       whileTap={
         disabled
           ? undefined

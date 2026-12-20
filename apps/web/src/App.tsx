@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import manifest from './data/testnet.json';
 import { AttackLabView } from './components/AttackLabView';
 import { FirebreakMark } from './components/Icons';
+import { LandingView } from './components/LandingView';
 import { MyPodView } from './components/MyPodView';
 import { PushButton } from './components/PushButton';
 import { SdkView } from './components/SdkView';
@@ -12,21 +13,44 @@ import {
   type WalletSession,
 } from './lib/wallet';
 
-type TabId = 'lab' | 'pod' | 'sdk';
+type TabId = 'home' | 'lab' | 'pod' | 'sdk';
 
-const TABS: { id: TabId; label: string }[] = [
+const NAV_TABS: { id: Exclude<TabId, 'home'>; label: string }[] = [
   { id: 'lab', label: 'Attack Lab' },
   { id: 'pod', label: 'My Pod' },
   { id: 'sdk', label: 'SDK' },
 ];
 
+const parseHashTab = (): TabId => {
+  const hash = window.location.hash.replace(/^#\/?/, '');
+  if (hash === 'lab' || hash === 'pod' || hash === 'sdk') {
+    return hash;
+  }
+  return 'home';
+};
+
 const shortAddr = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
 
 export function App() {
-  const [tab, setTab] = useState<TabId>('lab');
+  const [tab, setTab] = useState<TabId>(parseHashTab);
   const [wallet, setWallet] = useState<WalletSession | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onHashChange = () => setTab(parseHashTab());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = (next: TabId) => {
+    setTab(next);
+    const targetHash = next === 'home' ? '#/' : `#/${next}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleWalletClick = async () => {
     if (wallet) {
@@ -40,10 +64,10 @@ export function App() {
     try {
       const session = await connectVarialWallet();
       setWallet(session);
-      setTab('pod');
+      navigate('pod');
     } catch (e) {
       setWalletError(e instanceof Error ? e.message : String(e));
-      setTab('pod');
+      navigate('pod');
     } finally {
       setConnecting(false);
     }
@@ -55,12 +79,12 @@ export function App() {
         <header className="topbar">
           <div className="wrap topbar-in">
             <a
-              href="#top"
+              href="#/"
               className="brand"
+              aria-current={tab === 'home' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                setTab('lab');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                navigate('home');
               }}
             >
               <FirebreakMark size={28} />
@@ -68,7 +92,7 @@ export function App() {
             </a>
 
             <nav className="nav-tabs" aria-label="Primary navigation">
-              {TABS.map((t) => {
+              {NAV_TABS.map((t) => {
                 const active = tab === t.id;
                 return (
                   <button
@@ -76,10 +100,9 @@ export function App() {
                     type="button"
                     className="nav-tab"
                     aria-current={active ? 'page' : undefined}
-                    onClick={() => setTab(t.id)}
+                    onClick={() => navigate(t.id)}
                   >
                     <span>{t.label}</span>
-                    {active && <span className="nav-tab-chip">Active</span>}
                     {active && (
                       <motion.span
                         className="nav-tab-indicator"
@@ -110,8 +133,15 @@ export function App() {
         </header>
 
         <main id="top" className="wrap main-area" style={{ flex: 1 }}>
+          {tab === 'home' && (
+            <LandingView
+              onGoMyPod={() => navigate('pod')}
+              onGoLab={() => navigate('lab')}
+              onGoSdk={() => navigate('sdk')}
+            />
+          )}
           {tab === 'lab' && (
-            <AttackLabView onGoMyPod={() => setTab('pod')} onGoSdk={() => setTab('sdk')} />
+            <AttackLabView onGoMyPod={() => navigate('pod')} onGoSdk={() => navigate('sdk')} />
           )}
           {tab === 'pod' && (
             <MyPodView
@@ -134,15 +164,15 @@ export function App() {
             </div>
 
             <div className="footer-links">
-              {TABS.map((t) => (
+              <button type="button" className="footer-link" onClick={() => navigate('home')}>
+                Overview
+              </button>
+              {NAV_TABS.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   className="footer-link"
-                  onClick={() => {
-                    setTab(t.id);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={() => navigate(t.id)}
                 >
                   {t.label}
                 </button>
@@ -150,7 +180,7 @@ export function App() {
             </div>
 
             <div className="footer-badge">
-              Testnet Simulation · Unaudited Prototype
+              Stellar Testnet · Unaudited contracts
               <br />
               Coordinator: {manifest.contracts.coordinator.slice(0, 8)}...{manifest.contracts.coordinator.slice(-4)}
             </div>

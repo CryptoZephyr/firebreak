@@ -33,21 +33,21 @@ export function SdkView() {
   };
 
   return (
-    <section className="main-area" style={{ padding: 0, gap: 28 }}>
-      <div className="hero-intro">
-        <span className="eyebrow">Published Packages · MIT License</span>
-        <h1 className="hero-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>
-          Drop Firebreak into any Soroban vault.
-        </h1>
-        <p className="hero-lead">
-          Both packages are live on public registries. Integrate regulated SAC isolation in five Rust calls or inspect positions from TypeScript.
-        </p>
+    <section className="view-stack" aria-label="SDK quickstart and deployment">
+      <div className="page-head">
+        <div>
+          <p className="kicker">Published packages · MIT License</p>
+          <h1 className="page-title">Drop Firebreak into any Soroban vault.</h1>
+          <p className="page-lead">
+            Both packages are live on public registries. Integrate regulated SAC isolation in five Rust calls or inspect positions from TypeScript.
+          </p>
+        </div>
       </div>
 
       <div className="desk-grid">
         <article className="slab-cream" style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="eyebrow">Rust · firebreak-sdk</span>
+          <div className="slab-top-row">
+            <span className="kicker">Rust · firebreak-sdk</span>
             <PushButton size="sm" variant="volt" onClick={() => copy(RUST_SNIPPET, 'rust')}>
               <CopyIcon />
               {copied === 'rust' ? 'Copied' : 'Copy'}
@@ -57,8 +57,8 @@ export function SdkView() {
         </article>
 
         <article className="slab-cream" style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="eyebrow">TypeScript · firebreak-client</span>
+          <div className="slab-top-row">
+            <span className="kicker">TypeScript · firebreak-client</span>
             <PushButton size="sm" variant="volt" onClick={() => copy(TS_SNIPPET, 'ts')}>
               <CopyIcon />
               {copied === 'ts' ? 'Copied' : 'Copy'}
@@ -69,7 +69,7 @@ export function SdkView() {
       </div>
 
       <article className="slab-cream" style={{ display: 'grid', gap: 14 }}>
-        <span className="eyebrow">Live Testnet Protocol 30 Deployment</span>
+        <span className="kicker">Stellar Testnet Protocol 30 deployment</span>
         <div className="table-scroll">
           <table className="ledger-table">
             <thead>
@@ -93,12 +93,12 @@ export function SdkView() {
               <tr>
                 <td>tTBILL SAC (50% LTV)</td>
                 <td className="mono">{manifest.assets.tTBILL.contractId}</td>
-                <td className="num">Simulated</td>
+                <td className="num">Testnet SAC</td>
               </tr>
               <tr>
                 <td>tEUR SAC (50% LTV)</td>
                 <td className="mono">{manifest.assets.tEUR.contractId}</td>
-                <td className="num">Simulated</td>
+                <td className="num">Testnet SAC</td>
               </tr>
               <tr>
                 <td>tUSDC SAC (cash pool)</td>

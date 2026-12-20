@@ -41,8 +41,9 @@ export function MyPodView({
   const [amountInput, setAmountInput] = useState('100');
 
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [txNotice, setTxNotice] = useState<{ label: string; hash: string } | null>(null);
 
   const [pos, setPos] = useState<PositionInfo | null>(null);
@@ -59,11 +60,11 @@ export function MyPodView({
   const loadPosition = async (overrideId?: string) => {
     const id = (overrideId ?? loanInput).trim();
     if (!/^\d+$/.test(id)) {
-      setError('Enter a numeric loan ID such as 1 or 2.');
+      setLoadError('Enter a numeric loan ID such as 1, 2, or 3.');
       return;
     }
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const nextPos = await client.getPosition(id);
       const nextVer = await client.getPodVersion(nextPos.pod);
@@ -71,7 +72,7 @@ export function MyPodView({
       setPodVer(nextVer);
       setLoanInput(id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -83,12 +84,11 @@ export function MyPodView({
     afterRefreshLoanId?: string,
   ) => {
     if (!wallet) {
-      setError('Connect Varial on Stellar Testnet first to sign transactions.');
+      setActionError('Connect Varial on Stellar Testnet first to sign transactions.');
       return;
     }
     setBusyAction(label);
-    setError(null);
-    setTxNotice(null);
+    setActionError(null);
     try {
       const op = buildOp(wallet.address);
       const res = await signAndSubmitOp(wallet.address, op);
@@ -100,17 +100,19 @@ export function MyPodView({
         await loadPosition(afterRefreshLoanId);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setActionError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleAction = async (kind: 'create' | 'deposit' | 'borrow' | 'repay' | 'withdraw' | 'pin' | 'reconcile') => {
+  const handleAction = async (
+    kind: 'create' | 'deposit' | 'borrow' | 'repay' | 'withdraw' | 'pin' | 'reconcile',
+  ) => {
     try {
       if (kind === 'create') {
         if (!/^C[A-Z2-7]{55}$/.test(activeAssetId)) {
-          setError('Select tTBILL/tEUR or enter a valid 56-character C... regulated SAC address.');
+          setActionError('Select tTBILL/tEUR or enter a valid 56-character C... regulated SAC address.');
           return;
         }
         await runSignedAction('Create Pod', (addr) => client.buildCreatePodOp(addr, activeAssetId));
@@ -119,7 +121,7 @@ export function MyPodView({
 
       const id = loanInput.trim();
       if (!/^\d+$/.test(id)) {
-        setError('Enter a numeric loan ID first.');
+        setActionError('Enter a numeric loan ID first.');
         return;
       }
 
@@ -130,7 +132,7 @@ export function MyPodView({
 
       if (kind === 'pin') {
         if (!pos) {
-          setError('Load the pod first so we know which pod contract to pin.');
+          setActionError('Load the pod first so we know which pod contract to pin.');
           return;
         }
         await runSignedAction(
@@ -152,30 +154,46 @@ export function MyPodView({
         await runSignedAction('Withdraw', (addr) => client.buildWithdrawOp(addr, id, units), id);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setActionError(e instanceof Error ? e.message : String(e));
     }
   };
 
   return (
-    <section className="main-area" style={{ padding: 0, gap: 28 }}>
-      <div className="hero-intro">
-        <span className="eyebrow">Live Borrower Pod Desk · Stellar Testnet Protocol 30</span>
-        <h1 className="hero-title" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}>
-          Inspect or manage any pod live.
-        </h1>
-        <p className="hero-lead">
-          Read live on-chain positions via firebreak-client or connect Varial (formerly Freighter) to sign Create Pod, Deposit, Borrow, Repay via W-address, Pin to Wasm, Withdraw, and Reconcile transactions.
-        </p>
+    <section className="view-stack" aria-label="My Pod live desk">
+      <div className="page-head">
+        <div>
+          <p className="kicker">My Pod · Stellar Testnet</p>
+          <h1 className="page-title">Inspect or manage a pod live.</h1>
+          <p className="page-lead">
+            Query any loan directly from Testnet RPC without a wallet, or connect Varial to sign transactions. Form inputs stay local to this browser until you submit.
+          </p>
+        </div>
+      </div>
+
+      {/* Activation readiness derived from live state */}
+      <div className="readiness-strip" aria-label="Pod readiness">
+        <div className={`readiness-item ${wallet ? 'is-done' : 'is-next'}`}>
+          <span className="readiness-dot" aria-hidden="true" />
+          <span>{wallet ? `Wallet: ${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)}` : 'Wallet not connected (read-only)'}</span>
+        </div>
+        <div className={`readiness-item ${pos ? 'is-done' : wallet ? 'is-next' : ''}`}>
+          <span className="readiness-dot" aria-hidden="true" />
+          <span>{pos ? `Pod #${pos.loanId.toString()} loaded` : 'No pod loaded'}</span>
+        </div>
+        <div className={`readiness-item ${txNotice ? 'is-done' : ''}`}>
+          <span className="readiness-dot" aria-hidden="true" />
+          <span>{txNotice ? `Tx proof: ${txNotice.label}` : 'No tx submitted this session'}</span>
+        </div>
       </div>
 
       <div className="notice-bar">
         <span>
           {wallet
-            ? `Connected to Varial (${wallet.network}): ${wallet.address.slice(0, 6)}...${wallet.address.slice(-6)}`
-            : 'Primary Testnet signer: Varial (formerly Freighter). MetaMask Stellar is Pubnet-only today (connect-stellar#19).'}
+            ? `Signer ready: Varial on ${wallet.network}. Keys stay inside the extension.`
+            : 'Signing uses Varial on Testnet. MetaMask Stellar is Pubnet-only (connect-stellar#19).'}
         </span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <PushButton variant="violet" size="sm" disabled={connecting} onClick={onConnectWallet}>
+          <PushButton variant={wallet ? 'cream' : 'violet'} size="sm" disabled={connecting} onClick={onConnectWallet}>
             {connecting ? 'Connecting...' : wallet ? 'Disconnect Varial' : 'Connect Varial'}
           </PushButton>
           <PushButton
@@ -192,37 +210,42 @@ export function MyPodView({
       </div>
 
       {(walletError || metaMaskNotice) && (
-        <div className="notice-bar" style={{ borderColor: 'var(--quarantined-fg)', color: 'var(--quarantined-fg)' }}>
+        <div className="notice-bar notice-error" role="alert">
           <span>{walletError || metaMaskNotice}</span>
         </div>
       )}
 
       {txNotice && (
-        <div className="notice-bar" style={{ borderColor: 'var(--active-fg)', color: 'var(--active-fg)' }}>
-          <span>{txNotice.label} confirmed on Testnet.</span>
-          <a href={`${EXPLORER_TX}${txNotice.hash}`} target="_blank" rel="noreferrer" className="mono">
-            {txNotice.hash.slice(0, 12)}... on Stellar Expert
-          </a>
+        <div className="notice-bar notice-success" role="status">
+          <div style={{ display: 'grid', gap: 2 }}>
+            <strong>{txNotice.label} confirmed on Testnet</strong>
+            <a href={`${EXPLORER_TX}${txNotice.hash}`} target="_blank" rel="noreferrer" className="mono" style={{ fontSize: 13 }}>
+              {txNotice.hash.slice(0, 14)}... on Stellar Expert
+            </a>
+          </div>
+          <PushButton size="sm" variant="cream" onClick={() => setTxNotice(null)}>
+            Dismiss
+          </PushButton>
         </div>
       )}
 
       <div className="desk-grid">
         <article className="slab-cream" style={{ display: 'grid', gap: 18 }}>
-          <span className="eyebrow">1. Query Position (No wallet needed)</span>
+          <span className="kicker">Read live position (no wallet required)</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <PushButton size="sm" variant={loanInput === '1' ? 'violet' : 'cream'} onClick={() => loadPosition('1')}>
-              Load Alice #1
+            <PushButton size="sm" variant={loanInput === '1' && pos?.loanId === 1n ? 'violet' : 'cream'} onClick={() => loadPosition('1')}>
+              Pod #1 · tTBILL
             </PushButton>
-            <PushButton size="sm" variant={loanInput === '2' ? 'violet' : 'cream'} onClick={() => loadPosition('2')}>
-              Load Bob #2
+            <PushButton size="sm" variant={loanInput === '2' && pos?.loanId === 2n ? 'violet' : 'cream'} onClick={() => loadPosition('2')}>
+              Pod #2 · Frozen
             </PushButton>
-            <PushButton size="sm" variant={loanInput === '3' ? 'violet' : 'cream'} onClick={() => loadPosition('3')}>
-              Load Alice tEUR #3
+            <PushButton size="sm" variant={loanInput === '3' && pos?.loanId === 3n ? 'violet' : 'cream'} onClick={() => loadPosition('3')}>
+              Pod #3 · tEUR
             </PushButton>
           </div>
 
           <div className="field">
-            <label htmlFor="loan-id" className="eyebrow">Loan ID</label>
+            <label htmlFor="loan-id" className="kicker">Loan ID</label>
             <input
               id="loan-id"
               className="input"
@@ -233,12 +256,12 @@ export function MyPodView({
           </div>
 
           <PushButton variant="volt" disabled={loading} onClick={() => loadPosition()}>
-            {loading ? 'Reading RPC...' : 'Read Live Pod State'}
+            {loading ? 'Syncing RPC...' : 'Read Live Pod State'}
           </PushButton>
 
-          <hr style={{ border: 0, borderTop: '1.5px solid rgba(23, 17, 36, 0.14)', margin: '4px 0' }} />
+          <hr className="slab-divider" />
 
-          <span className="eyebrow">2. Signed Actions (Varial on Testnet)</span>
+          <span className="kicker">Signed pod actions (requires Varial on Testnet)</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {(['tTBILL', 'tEUR', 'custom'] as const).map((choice) => (
               <PushButton
@@ -254,7 +277,7 @@ export function MyPodView({
 
           {selectedAsset === 'custom' && (
             <div className="field">
-              <label htmlFor="custom-sac" className="eyebrow">Custom Regulated SAC (C...)</label>
+              <label htmlFor="custom-sac" className="kicker">Custom Regulated SAC (C...)</label>
               <input
                 id="custom-sac"
                 className="input"
@@ -266,7 +289,7 @@ export function MyPodView({
           )}
 
           <div className="field">
-            <label htmlFor="action-amount" className="eyebrow">Amount (token units, up to 7 decimals)</label>
+            <label htmlFor="action-amount" className="kicker">Amount (up to 7 decimals)</label>
             <input
               id="action-amount"
               className="input"
@@ -300,24 +323,48 @@ export function MyPodView({
             </PushButton>
           </div>
 
-          {error && (
-            <p style={{ margin: 0, color: 'var(--quarantined-fg)', fontSize: 14 }}>
-              {error}
+          {actionError && (
+            <p role="alert" style={{ margin: 0, color: 'var(--quarantined-fg)', fontSize: 14 }}>
+              {actionError}
             </p>
           )}
         </article>
 
         <article className="slab-violet" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="eyebrow eyebrow-on-slab">
-              {pos ? `Pod #${pos.loanId.toString()} · v${podVer ?? '?'}` : 'No pod loaded yet'}
+          <div className="slab-top-row">
+            <span className="kicker kicker-on-slab">
+              {loading
+                ? 'Syncing from Testnet RPC...'
+                : pos
+                  ? `Pod #${pos.loanId.toString()} · v${podVer ?? '?'}`
+                  : 'No pod loaded'}
             </span>
-            {pos && <StatusChip status={pos.status} onSlab />}
+            {!loading && pos && <StatusChip status={pos.status} onSlab />}
           </div>
 
-          {!pos ? (
-            <p style={{ margin: '12px 0 0', color: 'var(--on-slab-muted)' }}>
-              Pick Alice #1, Bob #2, or Alice tEUR #3 to fetch live Protocol 30 state straight from soroban-testnet.stellar.org. Connect Varial to submit real signed transactions.
+          {loading ? (
+            <div aria-busy="true" aria-label="Loading pod state">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="row-kv">
+                  <span className="skeleton skeleton-label" />
+                  <span className="skeleton skeleton-val" />
+                </div>
+              ))}
+            </div>
+          ) : loadError ? (
+            <div style={{ display: 'grid', gap: 12, paddingTop: 8 }} role="alert">
+              <p style={{ margin: 0, color: 'var(--quarantined-on-slab)', fontSize: 14 }}>
+                Could not load Loan #{loanInput}: {loadError}
+              </p>
+              <div>
+                <PushButton size="sm" variant="outline-light" onClick={() => loadPosition(loanInput)}>
+                  Retry RPC Read
+                </PushButton>
+              </div>
+            </div>
+          ) : !pos ? (
+            <p className="slab-note" style={{ marginTop: 8 }}>
+              Choose Pod #1, Pod #2, or Pod #3 on the left to fetch live Protocol 30 state from soroban-testnet.stellar.org. Your existing pods stay safe even if a read fails.
             </p>
           ) : (
             <div>

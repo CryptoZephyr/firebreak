@@ -78,9 +78,9 @@ All fonts are SIL Open Font License and bundled locally via `@fontsource` (zero 
 
 - Asset toggle: `tTBILL (50% LTV)` and `tEUR (50% LTV)`.
 - Left hero slab (`--slab-violet`): live Protected Pod #1 readout (`500.00 tTBILL`), `Active` chip (`#7BF0B8` dot), plain one-line summary, chunky `--accent-volt` `Borrow tUSDC` CTA, outlined `Repay` button, bottom receipt line `CCVV3I45...AFSB` with copy button.
-- Right interactive step bar (`1 Freeze Bob` -> `2 Clawback 400` -> `3 Alice Withdraws`):
-  - **Pooled Vault (`--sheet-cream`)**: shows Alice dropping from `500.00` to `300.00 tTBILL` in oxblood `#9E1A1A` with warning triangle.
-  - **Firebreak (`--slab-violet`)**: shows Alice keeping `500.00 tTBILL` intact with `#7BF0B8` dot, plus Bob's quarantined row (`#FF9B9B` diamond, `400.00 tTBILL` clawed back, `150.00 tUSDC FirstLossDeficit`).
+- Right interactive step bar (`1 Freeze Pod #2` -> `2 Clawback 400` -> `3 Pod #1 Withdraws`):
+  - **Pooled Vault (`--sheet-cream`)**: shows the unaffected borrower dropping from `500.00` to `300.00 tTBILL` in oxblood `#9E1A1A` with warning triangle.
+  - **Firebreak (`--slab-violet`)**: shows Pod #1 keeping `500.00 tTBILL` intact with `#7BF0B8` dot, plus Pod #2's quarantined row (`#FF9B9B` diamond, `400.00 tTBILL` clawed back, `150.00 tUSDC FirstLossDeficit`).
 - Every action links straight to its real Stellar Expert Testnet transaction hash from `deployments/testnet.json`.
 
 ### Surface 2: My Pod (`/pod`)
