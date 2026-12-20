@@ -21,18 +21,18 @@ All pod addresses, balances, and repayment IDs are public and auditable on Stell
 
 Verified end to end on December 20, 2026 via `bash scripts/demo.sh` (`deployments/testnet.json`):
 
-- Coordinator (`firebreak-coordinator`, 17,200B): `CCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2C7OX`
-- Pooled Vault control (`pooled-vault`, 5,430B): `CDXT6JVE7E4CLTUBNA7IYHK573F5OLMNHYDZBXYGKITACRT3V4CYUWSU`
+- Coordinator (`firebreak-coordinator`, 19,119B): `CCVV3I45QQ2KVDM7MZIC5ZDF4X2Y33CR5TFWTMYFHAKXNGQ7L4O2AFSB`
+- Pooled Vault control (`pooled-vault`, 5,430B): `CAXBPNMPCJMW3MC4IPX7HKHZS4D6O72Z3AOJOLUNZS47KPCBTO33OTKM`
 - `firebreak-pod` v1 Wasm (2,491B): `472a771f95032f73e9b188d9f9cea69fe30c4f37ea3c5fbcee9b8a5816cc4ab9`
 - `firebreak-pod` v2 Wasm (2,491B): `d86e5d45480716388d78c41d5ba77b98db4e457aa6eef3ac19571f7d96c8a610`
-- Regulated `tTBILL` SAC (70% LTV): `CA4WQT6XV64CRVNTRAL4GFU3DKQD5FWOAQZPTSQO762CPK2Q3DORIWLG`
-- Regulated `tEUR` SAC (80% LTV): `CDLA6KG4OHP4AHAKYQKOOXLULH3CBAUKIT6TRQDEKIFJF3OXE7TQJYWE`
-- Unrestricted `tUSDC` SAC (shared cash pool): `CD6RCAGMY6LMKZQBBDYNU3DAEILQGJZY4PJXHWETHGKG7TI4GSNB5E6K`
-- Alice `tTBILL` pod (loan #1, upgraded to v2): `CDMKRQ3MRUH7JP5TKAGDH7B6VC2GZDBAABCQWU5MA53VRXA5GJLWAXWV`
-- Bob `tTBILL` pod (loan #2, pinned v1, quarantined): `CCRG374UXKRVCMUABSZKCVVBBTF7PBEXX43COWMXGOEOPSCTC5ZNG7UM`
-- Alice CAP-84 `W...` repayment address: `WCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2CAAAAAAAAAAAAEMBU`
+- Regulated `tTBILL` SAC (50% demo LTV): `CCOGW4OPYFEKMG2IJ2D34USDET3LMMOT6CWYR3VNI5BOESAADSVTDHIY`
+- Regulated `tEUR` SAC (50% demo LTV): `CAUHJPKDHTZIYL7JDK5VGOHDF6X2QG4KYRSEXWPVQICGXVT74URGVG76`
+- Unrestricted `tUSDC` SAC (shared cash pool): `CD7HFDV4EOD4I337FP7Q5WQTEXENT7AETDLANK5IGLQFCP776BQL7Y4I`
+- Alice `tTBILL` pod (loan #1, upgraded to v2): `CAK3BXBAJ5SSUO3UXJNPU73AJG2YL7MRYLPDUU52QJW43ZLZGRGEBYMH`
+- Bob `tTBILL` pod (loan #2, pinned v1, quarantined): `CBJ44LVQWEH5ZLOD3HAP6Q3FTEQ7YUADLK74SUQAFQK42NNX4DJRKGEJ`
+- Alice CAP-84 `W...` repayment address: `WCVV3I45QQ2KVDM7MZIC5ZDF4X2Y33CR5TFWTMYFHAKXNGQ7L4O2AAAAAAAAAAAAAHJ2E`
 
-Measured Horizon `fee_charged` (stroops): CAP-85 pod deploy `620,209`, owner `pin_to_wasm` `4,194`, CAP-87 ML-DSA-44 fleet upgrade `16,795`, CAP-84 `repay_via_muxed` `9,195`, `reconcile` `3,808`, `sweep_quarantined` `11,094`.
+Measured Horizon `fee_charged` (stroops): CAP-85 pod deploy `621,523`, owner `pin_to_wasm` `4,194`, CAP-87 ML-DSA-44 fleet upgrade `16,799`, CAP-84 `repay_via_muxed` `9,199`, `reconcile` `5,288`, `sweep_quarantined` `11,822`.
 
 ## Quickstart
 

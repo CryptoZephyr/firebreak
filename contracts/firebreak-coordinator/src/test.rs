@@ -30,11 +30,13 @@ fn setup_env() -> (
 
     // Regulated collateral SACs (tTBILL fund sim + tEUR stablecoin sim)
     let ttbill_sac = env.register_stellar_asset_contract_v2(issuer.clone());
+    ttbill_sac.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::RequiredFlag);
     ttbill_sac.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::RevocableFlag);
     ttbill_sac.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::ClawbackEnabledFlag);
     let ttbill_id = ttbill_sac.address();
 
     let teur_sac = env.register_stellar_asset_contract_v2(issuer.clone());
+    teur_sac.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::RequiredFlag);
     teur_sac.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::RevocableFlag);
     teur_sac.issuer().set_flag(soroban_sdk::testutils::IssuerFlags::ClawbackEnabledFlag);
     let teur_id = teur_sac.address();
@@ -45,6 +47,11 @@ fn setup_env() -> (
     let ttbill_admin = StellarAssetClient::new(&env, &ttbill_id);
     let teur_admin = StellarAssetClient::new(&env, &teur_id);
     let tusdc_admin = StellarAssetClient::new(&env, &tusdc_id);
+
+    ttbill_admin.set_authorized(&alice, &true);
+    ttbill_admin.set_authorized(&bob, &true);
+    ttbill_admin.set_authorized(&liquidator, &true);
+    teur_admin.set_authorized(&alice, &true);
 
     ttbill_admin.mint(&alice, &1_000);
     ttbill_admin.mint(&bob, &1_000);
@@ -72,9 +79,9 @@ fn setup_env() -> (
     // Seed shared tUSDC cash pool on the Coordinator
     tusdc_admin.mint(&coord_id, &5_000);
 
-    // Register both regulated collateral assets
-    coord.register_asset(&ttbill_id, &Symbol::new(&env, "tTBILL"), &7_000);
-    coord.register_asset(&teur_id, &Symbol::new(&env, "tEUR"), &8_000);
+    // Register both regulated collateral assets at 50% demo LTV (matching Notion specs).
+    coord.register_asset(&ttbill_id, &Symbol::new(&env, "tTBILL"), &5_000);
+    coord.register_asset(&teur_id, &Symbol::new(&env, "tEUR"), &5_000);
     coord.register_liquidator(&liquidator);
 
     let static_coord: FirebreakCoordinatorClient<'static> =
@@ -106,7 +113,8 @@ fn isolates_clawback_across_borrowers_and_supports_muxed_repay() {
     let sdk = FirebreakClient::new(&env, coord_id.clone());
     let (alice_loan, alice_pod) = sdk.ensure_pod(&alice, &ttbill_id);
     let (bob_loan, bob_pod) = coord.create_pod(&bob, &ttbill_id);
-    let (alice_eur_loan, _alice_eur_pod) = coord.create_pod(&alice, &teur_id);
+    let (alice_eur_loan, alice_eur_pod) = coord.create_pod(&alice, &teur_id);
+    let teur_admin = StellarAssetClient::new(&env, &teur_id);
 
     // Pre-authorization deposit MUST fail cleanly with PodNotAuthorized (#5).
     assert_eq!(
@@ -115,18 +123,24 @@ fn isolates_clawback_across_borrowers_and_supports_muxed_repay() {
     );
     assert_eq!(coord.position(&alice_loan).status, PodStatus::PendingApproval);
 
-    // Authorize all three pods.
-    coord.authorize_pod(&alice_loan);
-    coord.authorize_pod(&bob_loan);
-    coord.authorize_pod(&alice_eur_loan);
+    // Issuer authorizes the three pods on regulated SACs; reconcile auto-transitions PendingApproval -> Active.
+    ttbill_admin.set_authorized(&alice_pod, &true);
+    ttbill_admin.set_authorized(&bob_pod, &true);
+    teur_admin.set_authorized(&alice_eur_pod, &true);
 
-    // Deposit regulated collateral into segregated pods.
+    // Deposit regulated collateral into segregated pods (reconcile_inner activates pods automatically).
     sdk.deposit_to_pod(&alice, alice_loan, 500);
     coord.deposit(&bob, &bob_loan, &500);
     coord.deposit(&alice, &alice_eur_loan, &400);
     assert_eq!(teur.balance(&alice), 600);
 
-    // Alice borrows 200 tUSDC against tTBILL; Bob borrows 250 tUSDC.
+    // 50% demo LTV cap: borrowing 251 against 500 MUST fail with InsufficientCollateral (#8).
+    assert_eq!(
+        coord.try_borrow(&bob, &bob_loan, &251),
+        Err(Ok(FirebreakError::InsufficientCollateral))
+    );
+
+    // Alice borrows 200 tUSDC against tTBILL; Bob borrows 250 tUSDC (exact 50% LTV).
     coord.borrow(&alice, &alice_loan, &200);
     coord.borrow(&bob, &bob_loan, &250);
     assert_eq!(tusdc.balance(&alice), 200);
@@ -146,15 +160,22 @@ fn isolates_clawback_across_borrowers_and_supports_muxed_repay() {
     assert_eq!(coord.position(&alice_loan).debt, 0);
     assert_eq!(coord.pool_cash_balance(), 4_750);
 
-    // Issuer claws back 400 tTBILL strictly from Bob's pod.
+    // Freeze-only check: freezing Bob's pod flips Bob to Quarantined via reconcile BEFORE any clawback.
+    ttbill_admin.set_authorized(&bob_pod, &false);
+    let (freeze_delta, freeze_status) = sdk.reconcile(bob_loan);
+    assert_eq!(freeze_delta, 0);
+    assert_eq!(freeze_status, PodStatus::Quarantined);
+    assert!(sdk.is_quarantined(bob_loan));
+    assert!(!sdk.is_quarantined(alice_loan));
+
+    // Issuer claws back 400 tTBILL strictly from Bob's pod while frozen.
     ttbill_admin.clawback(&bob_pod, &400);
     let (delta, status) = sdk.reconcile(bob_loan);
     assert_eq!(delta, 400);
     assert_eq!(status, PodStatus::Quarantined);
-    assert!(sdk.is_quarantined(bob_loan));
-    assert!(!sdk.is_quarantined(alice_loan));
 
-    // Bob is locked out from depositing or borrowing more.
+    // Unfreezing Bob's pod for liquidation MUST keep Bob sticky Quarantined (#4).
+    ttbill_admin.set_authorized(&bob_pod, &true);
     assert_eq!(
         coord.try_deposit(&bob, &bob_loan, &100),
         Err(Ok(FirebreakError::PodQuarantined))

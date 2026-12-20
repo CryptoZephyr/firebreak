@@ -286,14 +286,14 @@ async function main() {
     { label: 'coordinator.initialize' },
   );
 
-  // Register tTBILL (70% LTV), tEUR (80% LTV), and liquidator.
+  // Register tTBILL (50% demo LTV), tEUR (50% demo LTV), and liquidator.
   await invoke(
     admin,
     coord.call(
       'register_asset',
       new Address(ttbillSac.contractId).toScVal(),
       nativeToScVal('tTBILL', { type: 'symbol' }),
-      nativeToScVal(7000, { type: 'u32' }),
+      nativeToScVal(5000, { type: 'u32' }),
     ),
     { label: 'register_asset tTBILL' },
   );
@@ -303,7 +303,7 @@ async function main() {
       'register_asset',
       new Address(teurSac.contractId).toScVal(),
       nativeToScVal('tEUR', { type: 'symbol' }),
-      nativeToScVal(8000, { type: 'u32' }),
+      nativeToScVal(5000, { type: 'u32' }),
     ),
     { label: 'register_asset tEUR' },
   );
@@ -629,8 +629,8 @@ async function main() {
     protocol: 30,
     timestamp: new Date().toISOString(),
     assets: {
-      tTBILL: { code: 'tTBILL', contractId: ttbillSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 7000 },
-      tEUR: { code: 'tEUR', contractId: teurSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 8000 },
+      tTBILL: { code: 'tTBILL', contractId: ttbillSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 5000 },
+      tEUR: { code: 'tEUR', contractId: teurSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 5000 },
       tUSDC: { code: 'tUSDC', contractId: tusdcSac.contractId, issuer: cashIssuer.publicKey(), regulated: false },
     },
     contracts: {

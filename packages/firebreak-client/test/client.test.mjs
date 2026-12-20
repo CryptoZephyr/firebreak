@@ -92,5 +92,5 @@ test('reads live Firebreak state from Stellar Testnet Protocol 30', async () => 
 
   const ttbillCfg = await client.getAssetConfig(manifest.assets.tTBILL.contractId);
   assert.equal(ttbillCfg.symbol, 'tTBILL');
-  assert.equal(ttbillCfg.ltvBps, 7000);
+  assert.equal(ttbillCfg.ltvBps, 5000);
 });

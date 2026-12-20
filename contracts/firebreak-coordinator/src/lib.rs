@@ -2,8 +2,8 @@
 
 use firebreak_sdk::{AssetConfig, FirebreakError, PodStatus, PositionInfo};
 use soroban_sdk::{
-    contract, contractimpl, contracttype, token, xdr::ToXdr, Address, Bytes, BytesN,
-    ContractExecutable, ContractExecutableRef, Env, IntoVal, MuxedAddress, String, Symbol,
+    contract, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address, Bytes,
+    BytesN, ContractExecutable, ContractExecutableRef, Env, IntoVal, MuxedAddress, String, Symbol,
 };
 
 #[contracttype]
@@ -19,6 +19,42 @@ pub enum DataKey {
     Asset(Address),
     Liquidator(Address),
     Position(u64),
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PodFrozen {
+    #[topic]
+    pub loan_id: u64,
+    #[topic]
+    pub asset: Address,
+    pub owner: Address,
+    pub pod: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClawbackAttributed {
+    #[topic]
+    pub loan_id: u64,
+    #[topic]
+    pub asset: Address,
+    pub owner: Address,
+    pub pod: Address,
+    pub shortfall: i128,
+    pub total_clawed_back: i128,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PositionLiquidated {
+    #[topic]
+    pub loan_id: u64,
+    #[topic]
+    pub asset: Address,
+    pub liquidator: Address,
+    pub seized: i128,
+    pub deficit: i128,
 }
 
 const MAX_BPS: u32 = 10_000;
@@ -90,7 +126,8 @@ impl FirebreakCoordinator {
     }
 
     /// Deploy a segregated CAP-85 `ExternalRef` custody pod for `(owner, asset)`.
-    /// Starts in `PodStatus::PendingApproval` until the issuer/admin calls `authorize_pod`.
+    /// Starts in `PodStatus::PendingApproval` until the issuer authorizes the pod
+    /// (or admin calls `authorize_pod`).
     pub fn create_pod(
         env: Env,
         owner: Address,
@@ -169,6 +206,7 @@ impl FirebreakCoordinator {
     }
 
     /// Deposit regulated SAC collateral into the borrower's dedicated pod.
+    /// Runs `reconcile_inner` first so freezes or clawbacks are detected immediately.
     /// Explicitly rejects `PendingApproval` (`#5`) and `Quarantined` (`#4`).
     pub fn deposit(
         env: Env,
@@ -184,6 +222,12 @@ impl FirebreakCoordinator {
         if info.owner != owner {
             return Err(FirebreakError::Unauthorized);
         }
+
+        let _ = Self::reconcile_inner(&env, &mut info);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(loan_id), &info);
+
         match info.status {
             PodStatus::PendingApproval => return Err(FirebreakError::PodNotAuthorized),
             PodStatus::Quarantined => return Err(FirebreakError::PodQuarantined),
@@ -200,6 +244,7 @@ impl FirebreakCoordinator {
 
     /// Borrow unrestricted cash (`tUSDC`) from the single shared Coordinator pool
     /// against collateral isolated in `loan_id`'s segregated pod.
+    /// Runs `reconcile_inner` first to block borrowing against frozen or clawed-back pods.
     pub fn borrow(
         env: Env,
         owner: Address,
@@ -214,6 +259,12 @@ impl FirebreakCoordinator {
         if info.owner != owner {
             return Err(FirebreakError::Unauthorized);
         }
+
+        let _ = Self::reconcile_inner(&env, &mut info);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(loan_id), &info);
+
         if info.status != PodStatus::Active {
             return Err(match info.status {
                 PodStatus::PendingApproval => FirebreakError::PodNotAuthorized,
@@ -298,27 +349,21 @@ impl FirebreakCoordinator {
         Ok(loan_id)
     }
 
-    /// Compare recorded collateral against live balance in the borrower's pod.
-    /// Any shortfall (e.g. issuer clawback) quarantines ONLY this pod, leaving all
-    /// other borrowers in the protocol untouched.
+    /// Permissionless reconciliation checking both live SAC authorization and live pod balance.
+    /// Any freeze or clawback shortfall quarantines ONLY this pod, leaving all other borrowers intact.
     pub fn reconcile(env: Env, loan_id: u64) -> Result<(i128, PodStatus), FirebreakError> {
         let mut info = Self::load_position(&env, loan_id)?;
-        let live_bal = token::Client::new(&env, &info.asset).balance(&info.pod);
-
-        if live_bal < info.recorded_collateral {
-            let delta = info.recorded_collateral - live_bal;
-            info.recorded_collateral = live_bal;
-            info.clawed_back += delta;
-            info.status = PodStatus::Quarantined;
+        let (delta, changed) = Self::reconcile_inner(&env, &mut info);
+        if changed {
             env.storage()
                 .persistent()
                 .set(&DataKey::Position(loan_id), &info);
-            return Ok((delta, info.status));
         }
-        Ok((0, info.status))
+        Ok((delta, info.status))
     }
 
     /// Release unencumbered collateral from a borrower's pod back to `owner`.
+    /// Runs `reconcile_inner` first so frozen or clawed-back pods quarantine immediately.
     pub fn withdraw(
         env: Env,
         owner: Address,
@@ -333,6 +378,12 @@ impl FirebreakCoordinator {
         if info.owner != owner {
             return Err(FirebreakError::Unauthorized);
         }
+
+        let _ = Self::reconcile_inner(&env, &mut info);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(loan_id), &info);
+
         if info.status != PodStatus::Active {
             return Err(match info.status {
                 PodStatus::PendingApproval => FirebreakError::PodNotAuthorized,
@@ -387,6 +438,8 @@ impl FirebreakCoordinator {
         }
 
         let mut info = Self::load_position(&env, loan_id)?;
+        let _ = Self::reconcile_inner(&env, &mut info);
+
         if info.status != PodStatus::Quarantined {
             return Err(FirebreakError::PodNotQuarantined);
         }
@@ -396,17 +449,17 @@ impl FirebreakCoordinator {
             env.invoke_contract::<()>(
                 &info.pod,
                 &Symbol::new(&env, "release"),
-                (liquidator, live_bal).into_val(&env),
+                (liquidator.clone(), live_bal).into_val(&env),
             );
         }
 
         // Book any uncovered debt against the protocol's first-loss deficit buffer.
-        let shortfall = if info.debt > live_bal {
+        let deficit = if info.debt > live_bal {
             info.debt - live_bal
         } else {
             0
         };
-        if shortfall > 0 {
+        if deficit > 0 {
             let current_deficit: i128 = env
                 .storage()
                 .instance()
@@ -414,8 +467,17 @@ impl FirebreakCoordinator {
                 .unwrap_or(0);
             env.storage()
                 .instance()
-                .set(&DataKey::FirstLossDeficit, &(current_deficit + shortfall));
+                .set(&DataKey::FirstLossDeficit, &(current_deficit + deficit));
         }
+
+        PositionLiquidated {
+            loan_id: info.loan_id,
+            asset: info.asset.clone(),
+            liquidator,
+            seized: live_bal,
+            deficit,
+        }
+        .publish(&env);
 
         info.recorded_collateral = 0;
         info.debt = 0;
@@ -521,10 +583,59 @@ impl FirebreakCoordinator {
     }
 
     /// Return `(coordinator_address, loan_id)` so clients can derive the CAP-84 `W...` address
-    /// deterministically via `StrKey.encodeMuxedContract` / `MuxedAccount`.
+    /// deterministically via `StrKey.encodeMuxedContract` / `deriveRepaymentAddress`.
     pub fn repayment_route(env: Env, loan_id: u64) -> Result<(Address, u64), FirebreakError> {
         let _ = Self::load_position(&env, loan_id)?;
         Ok((env.current_contract_address(), loan_id))
+    }
+
+    // --- Internal helpers ---
+
+    /// Inspects both live SAC authorization and live pod balance.
+    /// - `PendingApproval`: stays `PendingApproval` when unauthorized (so early deposits return `#5`),
+    ///   upgrades to `Active` once issuer authorizes the pod.
+    /// - `Active`: flips to sticky `Quarantined` and emits `PodFrozen` if issuer freezes the pod.
+    /// - Any state: if `live_bal < recorded_collateral`, attributes 100% of shortfall to this loan,
+    ///   flips to sticky `Quarantined`, and emits `ClawbackAttributed`.
+    fn reconcile_inner(env: &Env, info: &mut PositionInfo) -> (i128, bool) {
+        let mut changed = false;
+        let mut delta: i128 = 0;
+
+        let is_auth = token::StellarAssetClient::new(env, &info.asset).authorized(&info.pod);
+        if info.status == PodStatus::Active && !is_auth {
+            info.status = PodStatus::Quarantined;
+            changed = true;
+            PodFrozen {
+                loan_id: info.loan_id,
+                asset: info.asset.clone(),
+                owner: info.owner.clone(),
+                pod: info.pod.clone(),
+            }
+            .publish(env);
+        } else if info.status == PodStatus::PendingApproval && is_auth {
+            info.status = PodStatus::Active;
+            changed = true;
+        }
+
+        let live_bal = token::Client::new(env, &info.asset).balance(&info.pod);
+        if live_bal < info.recorded_collateral {
+            delta = info.recorded_collateral - live_bal;
+            info.recorded_collateral = live_bal;
+            info.clawed_back += delta;
+            info.status = PodStatus::Quarantined;
+            changed = true;
+            ClawbackAttributed {
+                loan_id: info.loan_id,
+                asset: info.asset.clone(),
+                owner: info.owner.clone(),
+                pod: info.pod.clone(),
+                shortfall: delta,
+                total_clawed_back: info.clawed_back,
+            }
+            .publish(env);
+        }
+
+        (delta, changed)
     }
 
     fn require_admin(env: &Env) -> Result<(), FirebreakError> {
