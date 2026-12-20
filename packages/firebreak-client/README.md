@@ -1,4 +1,4 @@
-# `@firebreak/client`
+# `firebreak-client`
 
 TypeScript SDK for integrating Firebreak Protocol 28 and 30 segregated RWA custody pods on Stellar.
 
@@ -10,7 +10,7 @@ It handles:
 - Read-only RPC view calls and unsigned Soroban operation builders ready for Varial or server signers
 
 ```ts
-import { FirebreakClient, checkWalletNetworkCompatibility } from '@firebreak/client';
+import { FirebreakClient, checkWalletNetworkCompatibility } from 'firebreak-client';
 
 const client = FirebreakClient.testnet('CCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2C7OX');
 const pos = await client.getPosition(1);
