@@ -47,7 +47,7 @@ export function SdkView() {
       <div className="desk-grid">
         <article className="slab-cream" style={{ display: 'grid', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="eyebrow">Rust · crates.io/crates/firebreak-sdk</span>
+            <span className="eyebrow">Rust · firebreak-sdk</span>
             <PushButton size="sm" variant="volt" onClick={() => copy(RUST_SNIPPET, 'rust')}>
               <CopyIcon />
               {copied === 'rust' ? 'Copied' : 'Copy'}
@@ -58,7 +58,7 @@ export function SdkView() {
 
         <article className="slab-cream" style={{ display: 'grid', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="eyebrow">TypeScript · npmjs.com/package/firebreak-client</span>
+            <span className="eyebrow">TypeScript · firebreak-client</span>
             <PushButton size="sm" variant="volt" onClick={() => copy(TS_SNIPPET, 'ts')}>
               <CopyIcon />
               {copied === 'ts' ? 'Copied' : 'Copy'}

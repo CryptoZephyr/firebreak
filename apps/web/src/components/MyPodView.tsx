@@ -78,13 +78,13 @@ export function MyPodView() {
         <article className="slab-cream" style={{ display: 'grid', gap: 18 }}>
           <span className="eyebrow">Query Position</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <PushButton size="sm" variant="violet" onClick={() => loadPosition('1')}>
+            <PushButton size="sm" variant={loanInput === '1' ? 'violet' : 'cream'} onClick={() => loadPosition('1')}>
               Load Alice #1
             </PushButton>
-            <PushButton size="sm" variant="cream" onClick={() => loadPosition('2')}>
+            <PushButton size="sm" variant={loanInput === '2' ? 'violet' : 'cream'} onClick={() => loadPosition('2')}>
               Load Bob #2
             </PushButton>
-            <PushButton size="sm" variant="cream" onClick={() => loadPosition('3')}>
+            <PushButton size="sm" variant={loanInput === '3' ? 'violet' : 'cream'} onClick={() => loadPosition('3')}>
               Load Alice tEUR #3
             </PushButton>
           </div>

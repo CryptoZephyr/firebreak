@@ -13,6 +13,7 @@
     "@fontsource/bricolage-grotesque": "^5.1.1",
     "@fontsource/fragment-mono": "^5.1.1",
     "@fontsource/unbounded": "^5.1.1",
+    "buffer": "^6.0.3",
     "firebreak-client": "0.1.0",
     "framer-motion": "^12.0.0",
     "react": "^19.0.0",

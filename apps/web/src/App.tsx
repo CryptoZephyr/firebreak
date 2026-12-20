@@ -59,7 +59,8 @@ export function App() {
                       <motion.span
                         layoutId="nav-underline"
                         className="nav-tab-indicator"
-                        transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+                        initial={false}
+                        transition={{ type: 'spring', stiffness: 520, damping: 36 }}
                       />
                     )}
                   </button>
