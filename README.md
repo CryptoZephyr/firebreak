@@ -11,7 +11,8 @@ All pod addresses, balances, and repayment IDs are public and auditable on Stell
 
 ## Backend Packages
 
-- `contracts/firebreak-sdk`: reusable 5-call Rust SDK crate (`ensure_pod`, `deposit_to_pod`, `reconcile`, `release_from_pod`, `is_quarantined`) for Soroban DeFi builders.
+- `contracts/firebreak-sdk`: reusable 5-call Rust SDK crate (`ensure_pod`, `deposit_to_pod`, `reconcile`, `release_from_pod`, `is_quarantined`) for Soroban DeFi builders. Published on crates.io: https://crates.io/crates/firebreak-sdk (`0.1.0`).
+- `packages/firebreak-client`: TypeScript client SDK with Soroban enum/error decoders, CAP-84 `W...` helpers, CAP-87 ML-DSA-44 signing, and MetaMask Pubnet-only guard. Published on npm: https://www.npmjs.com/package/firebreak-client (`0.1.0`).
 - `contracts/firebreak-pod`: CAP-85 segregated custody pod (built as `v1` and `v2` Wasm).
 - `contracts/firebreak-coordinator`: multi-asset Coordinator supporting `tTBILL`, `tEUR`, and custom regulated SAC registration, fleet upgrades, and CAP-84 `W...` repayments.
 - `contracts/pooled-vault`: intentionally vulnerable pooled-bucket control contract demonstrating freeze and clawback contagion side by side.
