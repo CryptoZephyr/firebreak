@@ -21,3 +21,17 @@ jobs:
       - name: Check wasm32v1-none builds
         run: |
           cargo check --target wasm32v1-none -p firebreak-pod -p firebreak-coordinator -p pooled-vault
+
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/firebreak-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
