@@ -1,0 +1,103 @@
+{
+  "network": "testnet",
+  "protocol": 30,
+  "timestamp": "2026-12-20T20:30:08.190Z",
+  "assets": {
+    "tTBILL": {
+      "code": "tTBILL",
+      "contractId": "CA4WQT6XV64CRVNTRAL4GFU3DKQD5FWOAQZPTSQO762CPK2Q3DORIWLG",
+      "issuer": "GAIKWYOS2GST63DMQS3GVDG5TXMC7F7N2Q4I5BWRKBML4WHBOY2LTOCY",
+      "regulated": true,
+      "ltvBps": 7000
+    },
+    "tEUR": {
+      "code": "tEUR",
+      "contractId": "CDLA6KG4OHP4AHAKYQKOOXLULH3CBAUKIT6TRQDEKIFJF3OXE7TQJYWE",
+      "issuer": "GAIKWYOS2GST63DMQS3GVDG5TXMC7F7N2Q4I5BWRKBML4WHBOY2LTOCY",
+      "regulated": true,
+      "ltvBps": 8000
+    },
+    "tUSDC": {
+      "code": "tUSDC",
+      "contractId": "CD6RCAGMY6LMKZQBBDYNU3DAEILQGJZY4PJXHWETHGKG7TI4GSNB5E6K",
+      "issuer": "GAFGXOQQWIZY2ZN3MKXUKCAIXULI4P5UNXSM3DGPGKGERB23C5DTWACM",
+      "regulated": false
+    }
+  },
+  "contracts": {
+    "coordinator": "CCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2C7OX",
+    "pooledVault": "CDXT6JVE7E4CLTUBNA7IYHK573F5OLMNHYDZBXYGKITACRT3V4CYUWSU",
+    "podV1WasmHash": "472a771f95032f73e9b188d9f9cea69fe30c4f37ea3c5fbcee9b8a5816cc4ab9",
+    "podV2WasmHash": "d86e5d45480716388d78c41d5ba77b98db4e457aa6eef3ac19571f7d96c8a610",
+    "podV1Bytes": 2491,
+    "podV2Bytes": 2491,
+    "coordinatorBytes": 17200,
+    "pooledVaultBytes": 5430,
+    "fleetTag": "FIREBREAK_POD"
+  },
+  "pods": {
+    "aliceTBILL": {
+      "loanId": "1",
+      "contractId": "CDMKRQ3MRUH7JP5TKAGDH7B6VC2GZDBAABCQWU5MA53VRXA5GJLWAXWV",
+      "versionAfterUpgrade": 2
+    },
+    "bobTBILL": {
+      "loanId": "2",
+      "contractId": "CCRG374UXKRVCMUABSZKCVVBBTF7PBEXX43COWMXGOEOPSCTC5ZNG7UM",
+      "versionAfterUpgrade": 1,
+      "status": "Quarantined"
+    },
+    "aliceTEUR": {
+      "loanId": "3",
+      "contractId": "CCEXVNKNVORENHDQTYA33FA3FUDB7OQWVW3NHUHK4RLUZF55SAX34PF4"
+    }
+  },
+  "muxedRepayment": {
+    "aliceLoanId": "1",
+    "wAddress": "WCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2CAAAAAAAAAAAAEMBU",
+    "directTransferTx": "237f5812ae4d8a479689713caf6fd453c7ad587f57bf14d34205f0af4d7a5f8a",
+    "directMuxedIdObserved": null,
+    "repayTx": "4cf27d3ecbd86946422c0d92782467671d5a110c531bfb6d4bdbc17664a79be9"
+  },
+  "checks": {
+    "preAuthRefusedWithError5": true,
+    "preAuthStatus": "PendingApproval",
+    "alicePinBobRefused": true,
+    "badMlDsaSigRefused": true,
+    "replayMlDsaRefused": true,
+    "fleetUpgradeIsolatedToNonPinned": true,
+    "plainCRepayRefused": true,
+    "bobQuarantinedAfterClawback": true,
+    "aliceFirebreakWithdrawIntact": true,
+    "alicePooledWithdrawTokens": 300,
+    "firstLossDeficitTokens": 150
+  },
+  "feesChargedStroops": {
+    "createPodCap85": "620209",
+    "pinToWasm": "4194",
+    "upgradePodFleetMlDsa": "16795",
+    "directMuxedTransfer": "6741",
+    "repayViaMuxed": "9195",
+    "reconcile": "3808",
+    "sweepQuarantined": "11094"
+  },
+  "txHashes": {
+    "issuerFlags": "18488ad1eb2d851cf7d2ed4e8fdd548a0a4d195cd29f9c626ca722e230391cf2",
+    "mintBalances": "7ffaf415200ad5f1d5ca55c26ca0515e96f40dcb16c4d2ce6be9c3433b49195e",
+    "initialize": "05ed12e9c29a3eda936138250f58d9117c05df3c89ba21b3f9729c1e0b784bf9",
+    "aliceCreatePod": "b4284824f92e41c074b6d29061ac5bd3a2d2060df5f40122de2649fdfd6df816",
+    "bobCreatePod": "4b4d971d1cabf99890a6ad6df33a6a3e4ca8a8db2881c7137e7bfbb11388d0f3",
+    "aliceEurCreatePod": "caf2ff3d21d507d5fccc1c5d9575f2625c4ebe3ecabec77a980735ca7a4e5059",
+    "aliceDeposit": "515e39e09b368f2c61a828812aba5dbff78fabcdc7d731c7664782300ad86734",
+    "bobPin": "ffa441225cedc2bd18ed275e7747dab90067df83a9459a9f2a763dd4e4aad301",
+    "upgradePodFleet": "56db6ecdaf9215e9eec34a8fb027464d943b854d75e7174bf58f891d0bc48fb1",
+    "directMuxedTransfer": "237f5812ae4d8a479689713caf6fd453c7ad587f57bf14d34205f0af4d7a5f8a",
+    "repayViaMuxed": "4cf27d3ecbd86946422c0d92782467671d5a110c531bfb6d4bdbc17664a79be9",
+    "freezeBob": "70e7789b93b4e4c7b8aed561d8468683ec76573ab2b411aebcec665a0f47e796",
+    "clawbackBob": "7e3d49c259cd68047f129b330c1340529b98edf6825f1d321600628765533c40",
+    "reconcileBob": "9c7e48d917bc1255395e0e058e1416ac2edf61de1bcb62ad07df312da3d32091",
+    "aliceWithdrawIntact": "703bcb13b558d49bf6b49c4b3cb2e89a5c117cdadac22f10db2652a42b9411dd",
+    "sweepBob": "6d6401f92be254836cef52aa28b43982366dcf07ea44b2d839a8f66ca851b37f",
+    "pooledAliceWithdraw": "10aad2746b898a490d20c850a2849dd4a7681bdf4b674f7b958987302731f8f7"
+  }
+}

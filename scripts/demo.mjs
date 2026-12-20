@@ -184,13 +184,15 @@ function decodeMuxedIdFromMeta(resultMetaXdr) {
 async function main() {
   console.log('=== Firebreak Protocol 30 Testnet Deployment & Verification ===');
   const issuer = Keypair.random();
+  const cashIssuer = Keypair.random();
   const admin = Keypair.random();
   const alice = Keypair.random();
   const bob = Keypair.random();
   const liquidator = Keypair.random();
 
   await Promise.all([
-    fund(issuer, 'issuer'),
+    fund(issuer, 'issuer (regulated)'),
+    fund(cashIssuer, 'cashIssuer (unrestricted)'),
     fund(admin, 'admin'),
     fund(alice, 'alice'),
     fund(bob, 'bob'),
@@ -199,9 +201,9 @@ async function main() {
 
   const tTBILL = new Asset('tTBILL', issuer.publicKey());
   const tEUR = new Asset('tEUR', issuer.publicKey());
-  const tUSDC = new Asset('tUSDC', issuer.publicKey());
+  const tUSDC = new Asset('tUSDC', cashIssuer.publicKey());
 
-  // 1. Set AuthRequired | AuthRevocable | AuthClawbackEnabled on issuer.
+  // 1. Set AuthRequired | AuthRevocable | AuthClawbackEnabled ONLY on regulated issuer.
   const flagsTx = await sendClassic(issuer, [
     Operation.setOptions({
       setFlags: AuthRequiredFlag | AuthRevocableFlag | AuthClawbackEnabledFlag,
@@ -209,7 +211,7 @@ async function main() {
   ]);
   console.log(`1. issuer regulated flags set: ${flagsTx.hash}`);
 
-  // 2. Trustlines + authorize + mint simulated assets.
+  // 2. Trustlines + authorize regulated assets + mint simulated balances.
   await sendClassic(alice, [
     Operation.changeTrust({ asset: tTBILL }),
     Operation.changeTrust({ asset: tEUR }),
@@ -220,6 +222,7 @@ async function main() {
     Operation.changeTrust({ asset: tUSDC }),
   ]);
   await sendClassic(admin, [Operation.changeTrust({ asset: tUSDC })]);
+  await sendClassic(liquidator, [Operation.changeTrust({ asset: tTBILL })]);
 
   const mintTx = await sendClassic(issuer, [
     Operation.setTrustLineFlags({
@@ -233,32 +236,19 @@ async function main() {
       flags: { authorized: true },
     }),
     Operation.setTrustLineFlags({
-      trustor: alice.publicKey(),
-      asset: tUSDC,
-      flags: { authorized: true },
-    }),
-    Operation.setTrustLineFlags({
       trustor: bob.publicKey(),
       asset: tTBILL,
-      flags: { authorized: true },
-    }),
-    Operation.setTrustLineFlags({
-      trustor: bob.publicKey(),
-      asset: tUSDC,
-      flags: { authorized: true },
-    }),
-    Operation.setTrustLineFlags({
-      trustor: admin.publicKey(),
-      asset: tUSDC,
       flags: { authorized: true },
     }),
     Operation.payment({ destination: alice.publicKey(), asset: tTBILL, amount: '1000' }),
     Operation.payment({ destination: alice.publicKey(), asset: tEUR, amount: '1000' }),
     Operation.payment({ destination: bob.publicKey(), asset: tTBILL, amount: '1000' }),
+  ]);
+  const mintCashTx = await sendClassic(cashIssuer, [
     Operation.payment({ destination: alice.publicKey(), asset: tUSDC, amount: '500' }),
     Operation.payment({ destination: admin.publicKey(), asset: tUSDC, amount: '5000' }),
   ]);
-  console.log(`2. trustlines authorized & balances minted: ${mintTx.hash}`);
+  console.log(`2. regulated balances minted: ${mintTx.hash} | tUSDC minted: ${mintCashTx.hash}`);
 
   // 3. Deploy SACs.
   const ttbillSac = await deploySac(admin, tTBILL, 'tTBILL');
@@ -384,10 +374,29 @@ async function main() {
   );
   const preAuthStatus = POD_STATUS[preAuthPos.returnValue.status] ?? String(preAuthPos.returnValue.status);
 
-  // Authorize all three pods.
+  // Authorize all three pods on Coordinator and on regulated SAC issuers.
   for (const id of [aliceLoanId, bobLoanId, aliceEurLoanId]) {
     await invoke(admin, coord.call('authorize_pod', nativeToScVal(BigInt(id), { type: 'u64' })), { label: `authorize_pod #${id}` });
   }
+  const ttbillContractAuth = new Contract(ttbillSac.contractId);
+  const teurContractAuth = new Contract(teurSac.contractId);
+  for (const [label, addr] of [
+    ['alicePod', alicePodId],
+    ['bobPod', bobPodId],
+    ['pooledVault', pooledDep.contractId],
+    ['liquidator', liquidator.publicKey()],
+  ]) {
+    await invoke(
+      issuer,
+      ttbillContractAuth.call('set_authorized', new Address(addr).toScVal(), nativeToScVal(true, { type: 'bool' })),
+      { label: `tTBILL set_authorized ${label}` },
+    );
+  }
+  await invoke(
+    issuer,
+    teurContractAuth.call('set_authorized', new Address(aliceEurPodId).toScVal(), nativeToScVal(true, { type: 'bool' })),
+    { label: 'tEUR set_authorized aliceEurPod' },
+  );
 
   // Deposit collateral into segregated pods + PooledVault control (500 each).
   const aliceDepRes = await invoke(
@@ -622,7 +631,7 @@ async function main() {
     assets: {
       tTBILL: { code: 'tTBILL', contractId: ttbillSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 7000 },
       tEUR: { code: 'tEUR', contractId: teurSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 8000 },
-      tUSDC: { code: 'tUSDC', contractId: tusdcSac.contractId, issuer: issuer.publicKey(), regulated: false },
+      tUSDC: { code: 'tUSDC', contractId: tusdcSac.contractId, issuer: cashIssuer.publicKey(), regulated: false },
     },
     contracts: {
       coordinator: coordDep.contractId,

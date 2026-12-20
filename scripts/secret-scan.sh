@@ -4,7 +4,7 @@ set -euo pipefail
 # Scan tracked files (or staged files if --staged is passed) for Stellar secret keys
 # and common secret patterns. Exits non-zero if any hit is found.
 
-PATTERN='S[A-Z2-7]{55}'
+PATTERN='(^|[^A-Z2-7])S[A-Z2-7]{55}([^A-Z2-7]|$)'
 
 if [[ "${1:-}" == "--staged" ]]; then
   TARGETS=$(git diff --cached --name-only --diff-filter=ACM)

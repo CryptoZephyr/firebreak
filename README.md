@@ -16,12 +16,30 @@ All pod addresses, balances, and repayment IDs are public and auditable on Stell
 - `contracts/firebreak-coordinator`: multi-asset Coordinator supporting `tTBILL`, `tEUR`, and custom regulated SAC registration, fleet upgrades, and CAP-84 `W...` repayments.
 - `contracts/pooled-vault`: intentionally vulnerable pooled-bucket control contract demonstrating freeze and clawback contagion side by side.
 
+## Live Testnet Deployment (Protocol 30)
+
+Verified end to end on December 20, 2026 via `bash scripts/demo.sh` (`deployments/testnet.json`):
+
+- Coordinator (`firebreak-coordinator`, 17,200B): `CCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2C7OX`
+- Pooled Vault control (`pooled-vault`, 5,430B): `CDXT6JVE7E4CLTUBNA7IYHK573F5OLMNHYDZBXYGKITACRT3V4CYUWSU`
+- `firebreak-pod` v1 Wasm (2,491B): `472a771f95032f73e9b188d9f9cea69fe30c4f37ea3c5fbcee9b8a5816cc4ab9`
+- `firebreak-pod` v2 Wasm (2,491B): `d86e5d45480716388d78c41d5ba77b98db4e457aa6eef3ac19571f7d96c8a610`
+- Regulated `tTBILL` SAC (70% LTV): `CA4WQT6XV64CRVNTRAL4GFU3DKQD5FWOAQZPTSQO762CPK2Q3DORIWLG`
+- Regulated `tEUR` SAC (80% LTV): `CDLA6KG4OHP4AHAKYQKOOXLULH3CBAUKIT6TRQDEKIFJF3OXE7TQJYWE`
+- Unrestricted `tUSDC` SAC (shared cash pool): `CD6RCAGMY6LMKZQBBDYNU3DAEILQGJZY4PJXHWETHGKG7TI4GSNB5E6K`
+- Alice `tTBILL` pod (loan #1, upgraded to v2): `CDMKRQ3MRUH7JP5TKAGDH7B6VC2GZDBAABCQWU5MA53VRXA5GJLWAXWV`
+- Bob `tTBILL` pod (loan #2, pinned v1, quarantined): `CCRG374UXKRVCMUABSZKCVVBBTF7PBEXX43COWMXGOEOPSCTC5ZNG7UM`
+- Alice CAP-84 `W...` repayment address: `WCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2CAAAAAAAAAAAAEMBU`
+
+Measured Horizon `fee_charged` (stroops): CAP-85 pod deploy `620,209`, owner `pin_to_wasm` `4,194`, CAP-87 ML-DSA-44 fleet upgrade `16,795`, CAP-84 `repay_via_muxed` `9,195`, `reconcile` `3,808`, `sweep_quarantined` `11,094`.
+
 ## Quickstart
 
 ```bash
 bash scripts/secret-scan.sh
 cargo test --workspace
 bash scripts/build.sh
+bash scripts/demo.sh
 ```
 
 Note: Testnet demo assets (`tTBILL`, `tEUR`, `tUSDC`) are developer-issued simulations on Stellar Testnet with no real-world value.
