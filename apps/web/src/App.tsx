@@ -82,10 +82,10 @@ export function App() {
                     {active && <span className="nav-tab-chip">Active</span>}
                     {active && (
                       <motion.span
-                        layoutId="nav-underline"
                         className="nav-tab-indicator"
-                        initial={false}
-                        transition={{ type: 'spring', stiffness: 520, damping: 36 }}
+                        initial={{ opacity: 0, scaleX: 0.7 }}
+                        animate={{ opacity: 1, scaleX: 1 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
                       />
                     )}
                   </button>

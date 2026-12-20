@@ -45,7 +45,7 @@ export function SdkView() {
       </div>
 
       <div className="desk-grid">
-        <article className="slab-cream" style={{ display: 'grid', gap: 14 }}>
+        <article className="slab-cream" style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span className="eyebrow">Rust · firebreak-sdk</span>
             <PushButton size="sm" variant="volt" onClick={() => copy(RUST_SNIPPET, 'rust')}>
@@ -56,7 +56,7 @@ export function SdkView() {
           <pre className="code-block"><code>{RUST_SNIPPET}</code></pre>
         </article>
 
-        <article className="slab-cream" style={{ display: 'grid', gap: 14 }}>
+        <article className="slab-cream" style={{ display: 'grid', gap: 14, alignContent: 'start' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span className="eyebrow">TypeScript · firebreak-client</span>
             <PushButton size="sm" variant="volt" onClick={() => copy(TS_SNIPPET, 'ts')}>

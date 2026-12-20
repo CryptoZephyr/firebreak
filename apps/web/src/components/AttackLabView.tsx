@@ -132,9 +132,8 @@ export function AttackLabView({
               onClick={() => handleCopy(manifest.contracts.coordinator, 'coord')}
               title="Copy Coordinator contract ID"
             >
-              <span>{shortAddr(manifest.contracts.coordinator)}</span>
+              <span>{copied === 'coord' ? 'Copied Coordinator' : shortAddr(manifest.contracts.coordinator)}</span>
               <CopyIcon size={13} />
-              {copied === 'coord' && <span style={{ color: 'var(--active-on-slab)' }}>Copied</span>}
             </button>
             <a
               href={`${EXPLORER_TX}${manifest.txHashes.aliceWithdrawIntact}`}
