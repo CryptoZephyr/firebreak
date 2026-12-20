@@ -6,6 +6,11 @@ import { FirebreakMark } from './components/Icons';
 import { MyPodView } from './components/MyPodView';
 import { PushButton } from './components/PushButton';
 import { SdkView } from './components/SdkView';
+import {
+  connectVarialWallet,
+  disconnectVarialWallet,
+  type WalletSession,
+} from './lib/wallet';
 
 type TabId = 'lab' | 'pod' | 'sdk';
 
@@ -15,13 +20,33 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'sdk', label: 'SDK' },
 ];
 
+const shortAddr = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
+
 export function App() {
   const [tab, setTab] = useState<TabId>('lab');
-  const [walletStatus, setWalletStatus] = useState<string>('Connect Varial');
+  const [wallet, setWallet] = useState<WalletSession | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
 
-  const handleConnect = () => {
-    setWalletStatus('Varial (Testnet)');
-    setTab('pod');
+  const handleWalletClick = async () => {
+    if (wallet) {
+      await disconnectVarialWallet();
+      setWallet(null);
+      setWalletError(null);
+      return;
+    }
+    setConnecting(true);
+    setWalletError(null);
+    try {
+      const session = await connectVarialWallet();
+      setWallet(session);
+      setTab('pod');
+    } catch (e) {
+      setWalletError(e instanceof Error ? e.message : String(e));
+      setTab('pod');
+    } finally {
+      setConnecting(false);
+    }
   };
 
   return (
@@ -68,8 +93,18 @@ export function App() {
               })}
             </nav>
 
-            <PushButton variant="violet" size="sm" onClick={handleConnect}>
-              {walletStatus}
+            <PushButton
+              variant="violet"
+              size="sm"
+              disabled={connecting}
+              onClick={handleWalletClick}
+              title={wallet ? 'Click to disconnect Varial' : 'Connect Varial on Stellar Testnet'}
+            >
+              {connecting
+                ? 'Connecting...'
+                : wallet
+                  ? `Varial ${shortAddr(wallet.address)}`
+                  : 'Connect Varial'}
             </PushButton>
           </div>
         </header>
@@ -78,7 +113,14 @@ export function App() {
           {tab === 'lab' && (
             <AttackLabView onGoMyPod={() => setTab('pod')} onGoSdk={() => setTab('sdk')} />
           )}
-          {tab === 'pod' && <MyPodView />}
+          {tab === 'pod' && (
+            <MyPodView
+              wallet={wallet}
+              walletError={walletError}
+              connecting={connecting}
+              onConnectWallet={handleWalletClick}
+            />
+          )}
           {tab === 'sdk' && <SdkView />}
         </main>
 
