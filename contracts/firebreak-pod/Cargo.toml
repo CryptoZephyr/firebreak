@@ -1,0 +1,15 @@
+[package]
+name = "firebreak-pod"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Segregated CAP-85 ExternalRef custody pod for regulated Stellar collateral"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

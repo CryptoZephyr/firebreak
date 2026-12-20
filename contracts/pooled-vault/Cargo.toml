@@ -1,0 +1,15 @@
+[package]
+name = "pooled-vault"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Intentionally vulnerable pooled-bucket control vault for Firebreak Attack Lab"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

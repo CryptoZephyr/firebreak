@@ -1,0 +1,17 @@
+[package]
+name = "firebreak-coordinator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Multi-asset Firebreak Coordinator using CAP-84, CAP-85, and CAP-87"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+firebreak-sdk = { path = "../firebreak-sdk" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+firebreak-pod = { path = "../firebreak-pod" }

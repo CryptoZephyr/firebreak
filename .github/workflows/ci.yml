@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret scan
+        run: bash scripts/secret-scan.sh
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Run cargo test
+        run: cargo test --workspace
+      - name: Check wasm32v1-none builds
+        run: |
+          cargo check --target wasm32v1-none -p firebreak-pod -p firebreak-coordinator -p pooled-vault

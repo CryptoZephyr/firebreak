@@ -1,0 +1,12 @@
+[package]
+name = "firebreak-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Reusable Soroban SDK for Firebreak segregated RWA custody pods"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
