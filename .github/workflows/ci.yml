@@ -16,11 +16,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32v1-none
+      - name: Install stellar-cli 30.1.0
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/stellar" --version
+      - name: Build Wasm artifacts
+        run: bash scripts/build.sh
       - name: Run cargo test
         run: cargo test --workspace
-      - name: Check wasm32v1-none builds
-        run: |
-          cargo check --target wasm32v1-none -p firebreak-pod -p firebreak-coordinator -p pooled-vault
 
   client:
     runs-on: ubuntu-latest

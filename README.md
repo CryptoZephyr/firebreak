@@ -21,25 +21,27 @@ All pod addresses, balances, and repayment IDs are public and auditable on Stell
 
 Verified end to end on December 20, 2026 via `bash scripts/demo.sh` (`deployments/testnet.json`):
 
-- Coordinator (`firebreak-coordinator`, 19,119B): `CCVV3I45QQ2KVDM7MZIC5ZDF4X2Y33CR5TFWTMYFHAKXNGQ7L4O2AFSB`
-- Pooled Vault control (`pooled-vault`, 5,430B): `CAXBPNMPCJMW3MC4IPX7HKHZS4D6O72Z3AOJOLUNZS47KPCBTO33OTKM`
+- Coordinator (`firebreak-coordinator`, 19,119B): `CCFEAP3Q3PLFHX6WILS7QQIOGADKSN5TOMDMN7YKUYMGJFMTFZFAPRX7`
+- Pooled Vault control (`pooled-vault`, 5,430B): `CDW4AOBFK66XEO6CQPJFAEGQESMD77HL673CRENCSHCD6ZEMGKTQZ3UX`
 - `firebreak-pod` v1 Wasm (2,491B): `472a771f95032f73e9b188d9f9cea69fe30c4f37ea3c5fbcee9b8a5816cc4ab9`
 - `firebreak-pod` v2 Wasm (2,491B): `d86e5d45480716388d78c41d5ba77b98db4e457aa6eef3ac19571f7d96c8a610`
-- Regulated `tTBILL` SAC (50% demo LTV): `CCOGW4OPYFEKMG2IJ2D34USDET3LMMOT6CWYR3VNI5BOESAADSVTDHIY`
-- Regulated `tEUR` SAC (50% demo LTV): `CAUHJPKDHTZIYL7JDK5VGOHDF6X2QG4KYRSEXWPVQICGXVT74URGVG76`
-- Unrestricted `tUSDC` SAC (shared cash pool): `CD7HFDV4EOD4I337FP7Q5WQTEXENT7AETDLANK5IGLQFCP776BQL7Y4I`
-- `tTBILL` pod #1 (upgraded to v2, Active): `CAK3BXBAJ5SSUO3UXJNPU73AJG2YL7MRYLPDUU52QJW43ZLZGRGEBYMH`
-- `tTBILL` pod #2 (pinned v1, Quarantined): `CBJ44LVQWEH5ZLOD3HAP6Q3FTEQ7YUADLK74SUQAFQK42NNX4DJRKGEJ`
-- Pod #1 CAP-84 `W...` repayment address: `WCVV3I45QQ2KVDM7MZIC5ZDF4X2Y33CR5TFWTMYFHAKXNGQ7L4O2AAAAAAAAAAAAAHJ2E`
+- Regulated `tTBILL` SAC (50% demo LTV): `CCVPKTUX5O4NOYLG5KMIP6QPCHGMJUSDEYCRR5SA3H5V2FGYBTSRF5RM`
+- Regulated `tEUR` SAC (50% demo LTV): `CA4NRW5XIB65NAUTGIXNFWCTWRE7RVFYS6NYHWXEFMNXK4NFU2DIDBUQ`
+- Unrestricted `tUSDC` SAC (shared cash pool): `CAUWTATPR3WPEC6PHP6GJFJ56VHSABCIJOVRXOF7CIDWYSBXJSQXBK3W`
+- `tTBILL` pod #1 (upgraded to v2, Active): `CACQSJPMRTAA5EAJAMNFEXAHVM2DOW4OPU5V3PC5RTHGBJECWVPZHM64`
+- `tTBILL` pod #2 (pinned v1, Quarantined): `CAJCYLZFFXPQ3I3NCKW5W6BGDANZLQGJMJ6OPYVMV4BY653INJJA5J74`
+- Pod #1 CAP-84 `W...` repayment address: `WCFEAP3Q3PLFHX6WILS7QQIOGADKSN5TOMDMN7YKUYMGJFMTFZFAOAAAAAAAAAAAAHY4M`
 
-Measured Horizon `fee_charged` (stroops): CAP-85 pod deploy `621,523`, owner `pin_to_wasm` `4,194`, CAP-87 ML-DSA-44 fleet upgrade `16,799`, CAP-84 `repay_via_muxed` `9,199`, `reconcile` `5,288`, `sweep_quarantined` `11,822`.
+Measured Horizon `fee_charged` (stroops): CAP-85 pod deploy `624,680`, owner `pin_to_wasm` `4,194`, CAP-87 ML-DSA-44 fleet upgrade `16,799`, CAP-84 `repay_via_muxed` `9,199`, `reconcile` `5,287`, `sweep_quarantined` `11,819`.
 
 ## Quickstart
 
+Requires `stellar-cli` `30.1.0`. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm`.
+
 ```bash
 bash scripts/secret-scan.sh
-cargo test --workspace
 bash scripts/build.sh
+cargo test --workspace
 bash scripts/demo.sh
 ```
 
