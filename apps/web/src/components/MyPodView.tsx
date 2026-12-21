@@ -2,19 +2,9 @@ import React, { useEffect, useState } from 'react';
 import {
   FirebreakClient,
   checkWalletNetworkCompatibility,
+  type HealthInfo,
   type PositionInfo,
 } from 'firebreak-client';
-
-interface HealthInfo {
-  collateralUsd: bigint;
-  maxDebt: bigint;
-  debt: bigint;
-  oraclePrice: bigint;
-  oracleDecimals: number;
-  oracleTimestamp: bigint;
-  isStale: boolean;
-  healthy: boolean;
-}
 import manifest from '../data/testnet.json';
 import {
   addAssetTrustlines,
@@ -23,6 +13,7 @@ import {
   faucetMint,
   faucetRegisterAsset,
   fundTestnetAccount,
+  getSorobanTokenBalance,
   sendAssetPayment,
   signAndSubmitOp,
   type TestnetAccountInfo,
@@ -69,7 +60,7 @@ export function MyPodView({
   initialLoanId,
 }: MyPodViewProps) {
   const [loanInput, setLoanInput] = useState(initialLoanId || '1');
-  const [selectedAsset, setSelectedAsset] = useState<'tTBILL' | 'tEUR' | 'custom'>('tTBILL');
+  const [selectedAsset, setSelectedAsset] = useState<'tTBILL' | 'tEUR' | 'rwaXAU' | 'custom'>('tTBILL');
   const [customSac, setCustomSac] = useState('');
   const [customSymbol, setCustomSymbol] = useState('CUSTOM');
   const [customRegistered, setCustomRegistered] = useState<string | null>(null);
@@ -89,6 +80,7 @@ export function MyPodView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [acctInfo, setAcctInfo] = useState<TestnetAccountInfo | null>(null);
+  const [rwaXauBalance, setRwaXauBalance] = useState('0');
   const [acctLoading, setAcctLoading] = useState(false);
   const [acctError, setAcctError] = useState<string | null>(null);
   const [funding, setFunding] = useState(false);
@@ -110,6 +102,12 @@ export function MyPodView({
     try {
       const info = await checkTestnetAccount(address);
       setAcctInfo(info);
+      if (info.exists) {
+        const xauBal = await getSorobanTokenBalance(manifest.assets.rwaXAU.contractId, address).catch(() => '0');
+        setRwaXauBalance(xauBal);
+      } else {
+        setRwaXauBalance('0');
+      }
     } catch (e) {
       setAcctError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -122,6 +120,7 @@ export function MyPodView({
       void refreshAccount(wallet.address);
     } else {
       setAcctInfo(null);
+      setRwaXauBalance('0');
       setAcctError(null);
     }
   }, [wallet?.address]);
@@ -129,7 +128,7 @@ export function MyPodView({
   const loadPosition = async (overrideId?: string) => {
     const id = (overrideId ?? loanInput).trim();
     if (!/^\d+$/.test(id)) {
-      setLoadError('Enter a numeric loan ID such as 1, 2, or 3.');
+      setLoadError('Enter a numeric loan ID such as 1 through 5.');
       return;
     }
     setLoading(true);
@@ -194,12 +193,12 @@ export function MyPodView({
     }
   };
 
-  const handleMint = async (asset: 'tTBILL' | 'tEUR' | 'tUSDC') => {
+  const handleMint = async (asset: 'tTBILL' | 'tEUR' | 'rwaXAU' | 'tUSDC', amount = 1000) => {
     if (!wallet) return;
     setBusyAction(`Mint ${asset}`);
     setActionError(null);
     try {
-      const res = await faucetMint(wallet.address, asset, 1000);
+      const res = await faucetMint(wallet.address, asset, amount);
       setTxNotice({ label: `Minted ${res.amount} ${res.asset}`, hash: res.txHash });
       await refreshAccount(wallet.address);
     } catch (e) {
@@ -209,9 +208,20 @@ export function MyPodView({
     }
   };
 
+  const resolveFaucetAsset = (assetId: string): 'tTBILL' | 'tEUR' | 'rwaXAU' | null => {
+    if (assetId === manifest.assets.rwaXAU.contractId) return 'rwaXAU';
+    if (assetId === manifest.assets.tEUR.contractId) return 'tEUR';
+    if (assetId === manifest.assets.tTBILL.contractId) return 'tTBILL';
+    return null;
+  };
+
   const handleAuthorizePod = async () => {
     if (!pos) return;
-    const assetCode: 'tTBILL' | 'tEUR' = selectedAsset === 'tEUR' ? 'tEUR' : 'tTBILL';
+    const assetCode = resolveFaucetAsset(pos.asset);
+    if (!assetCode) {
+      setActionError('Custom SAC pods must be authorized by your own issuer via set_authorized(pod, true).');
+      return;
+    }
     setBusyAction('Authorize Pod');
     setActionError(null);
     try {
@@ -336,7 +346,7 @@ export function MyPodView({
     try {
       if (kind === 'create') {
         if (!/^C[A-Z2-7]{55}$/.test(activeAssetId)) {
-          setActionError('Select tTBILL/tEUR or enter a valid 56-character C... regulated SAC address.');
+          setActionError('Select tTBILL, tEUR, rwaXAU, or enter a valid 56-character C... regulated contract address.');
           return;
         }
         await runSignedAction('Create Pod', (addr) => client.buildCreatePodOp(addr, activeAssetId));
@@ -388,8 +398,14 @@ export function MyPodView({
     return match ? match.balance : '0';
   };
   const activeTokenBal =
-    selectedAsset === 'custom' ? null : tokenBalance(selectedAsset);
+    selectedAsset === 'custom'
+      ? null
+      : selectedAsset === 'rwaXAU'
+        ? rwaXauBalance
+        : tokenBalance(selectedAsset);
   const isPodOwner = Boolean(wallet && pos && pos.owner === wallet.address);
+  const isFaucetPod = Boolean(pos && resolveFaucetAsset(pos.asset));
+  const createPodFeeXlm = (Number(manifest.feesChargedStroops.createPodCap85) / 1e7).toFixed(3);
 
   return (
     <section className="view-stack" aria-label="My Pod live desk">
@@ -494,7 +510,7 @@ export function MyPodView({
             {wallet && acctInfo && (
               <div className="wallet-meta mono">
                 {acctInfo.exists
-                  ? `XLM: ${Number(acctInfo.xlm).toFixed(2)}  |  tTBILL: ${tokenBalance('tTBILL')}  |  tEUR: ${tokenBalance('tEUR')}  |  tUSDC: ${tokenBalance('tUSDC')}`
+                  ? `XLM: ${Number(acctInfo.xlm).toFixed(2)}  |  tTBILL: ${tokenBalance('tTBILL')}  |  tEUR: ${tokenBalance('tEUR')}  |  rwaXAU: ${rwaXauBalance}  |  tUSDC: ${tokenBalance('tUSDC')}`
                   : `Address ${wallet.address.slice(0, 6)}...${wallet.address.slice(-4)} is not on Testnet yet. Click "Fund with Friendbot" above.`}
               </div>
             )}
@@ -508,13 +524,13 @@ export function MyPodView({
               <div>
                 <strong>Add trustlines &amp; mint Testnet tokens</strong>
                 <p className="flow-sub">
-                  Add trustlines once in Varial, then mint free Testnet <code>tTBILL</code>, <code>tEUR</code>, or <code>tUSDC</code> straight from our server faucet. Issuer keys stay strictly server-side.
+                  Classic assets (<code>tTBILL</code>, <code>tEUR</code>, <code>tUSDC</code>) need Varial trustlines once. OpenZeppelin ERC-3643 <code>rwaXAU</code> uses on-chain KYC instead of trustlines. Issuer keys stay strictly server-side.
                 </p>
               </div>
             </div>
 
             <div className="flow-actions">
-              {(['tTBILL', 'tEUR', 'custom'] as const).map((choice) => (
+              {(['tTBILL', 'tEUR', 'rwaXAU', 'custom'] as const).map((choice) => (
                 <PushButton
                   key={choice}
                   size="sm"
@@ -539,8 +555,10 @@ export function MyPodView({
                   }}
                   placeholder="C..."
                 />
-                <div className="lookup-row">
+                <div className="field" style={{ display: 'grid', gap: 6 }}>
+                  <label htmlFor="custom-sac-symbol" className="kicker">Custom SAC symbol (1 to 12 chars)</label>
                   <input
+                    id="custom-sac-symbol"
                     aria-label="Custom SAC symbol"
                     className="input"
                     value={customSymbol}
@@ -548,6 +566,8 @@ export function MyPodView({
                     onChange={(e) => setCustomSymbol(e.target.value)}
                     placeholder="CUSTOM"
                   />
+                </div>
+                <div>
                   <PushButton
                     size="sm"
                     variant="violet"
@@ -563,8 +583,61 @@ export function MyPodView({
                   </p>
                 )}
                 <span className="flow-sub">
-                  Registering adds your Testnet SAC to the Coordinator at 50% LTV so Create Custom Pod succeeds without AssetNotRegistered (#3). Then your own SAC issuer calls set_authorized(pod, true), and running Reconcile or Deposit moves the pod from PendingApproval to Active.
+                  Registering adds your Testnet SAC to the Coordinator at 50% LTV (75% liquidation LTV) so Create Custom Pod succeeds without AssetNotRegistered (#3). Then your own SAC issuer calls set_authorized(pod, true), and running Reconcile or Deposit moves the pod from PendingApproval to Active.
                 </span>
+              </div>
+            ) : selectedAsset === 'rwaXAU' ? (
+              <div className="asset-box">
+                <div className="asset-box-row">
+                  <span>rwaXAU contract (ERC-3643)</span>
+                  <button
+                    type="button"
+                    className="copy-inline copy-dark"
+                    onClick={() => copyText(manifest.assets.rwaXAU.contractId, 'rwa-token')}
+                  >
+                    <span>{copiedKey === 'rwa-token' ? 'Copied' : `${manifest.assets.rwaXAU.contractId.slice(0, 8)}...${manifest.assets.rwaXAU.contractId.slice(-6)}`}</span>
+                    <CopyIcon size={13} />
+                  </button>
+                </div>
+                <div className="asset-box-row">
+                  <span>IdentityVerifier</span>
+                  <button
+                    type="button"
+                    className="copy-inline copy-dark"
+                    onClick={() => copyText(manifest.assets.rwaXAU.verifier, 'rwa-verifier')}
+                  >
+                    <span>{copiedKey === 'rwa-verifier' ? 'Copied' : `${manifest.assets.rwaXAU.verifier.slice(0, 8)}...${manifest.assets.rwaXAU.verifier.slice(-6)}`}</span>
+                    <CopyIcon size={13} />
+                  </button>
+                </div>
+                <div className="asset-box-row">
+                  <span>Your rwaXAU balance</span>
+                  <span className="num">{wallet ? rwaXauBalance : 'Connect wallet'}</span>
+                </div>
+                <span className="flow-sub" style={{ marginTop: 4 }}>
+                  No classic trustline needed for rwaXAU. The server faucet calls IdentityVerifier.set_verified and mints 2 Testnet rwaXAU to your wallet (add classic trustlines first if you also mint tUSDC).
+                </span>
+                <div className="flow-actions" style={{ marginTop: 8 }}>
+                  <PushButton
+                    size="sm"
+                    variant="volt"
+                    disabled={!walletFunded || busyAction !== null}
+                    onClick={() => handleMint('rwaXAU', 2)}
+                  >
+                    {busyAction === 'Mint rwaXAU' ? 'Minting...' : 'Mint 2 rwaXAU (KYC + Mint)'}
+                  </PushButton>
+                  <PushButton
+                    size="sm"
+                    variant="cream"
+                    disabled={!walletFunded || busyAction !== null}
+                    onClick={() => handleMint('tUSDC')}
+                  >
+                    {busyAction === 'Mint tUSDC' ? 'Minting...' : 'Mint 1,000 tUSDC'}
+                  </PushButton>
+                </div>
+                {!walletFunded && (
+                  <span className="kicker" style={{ marginTop: 4 }}>Connect &amp; fund your wallet in Step 1 to mint.</span>
+                )}
               </div>
             ) : (
               <div className="asset-box">
@@ -690,7 +763,11 @@ export function MyPodView({
               <div>
                 <strong>Create &amp; authorize your pod</strong>
                 <p className="flow-sub">
-                  Creates a CAP-85 pod in <code>PendingApproval</code> status (~0.062 XLM). Then click Authorize Pod so the server issuer approves it for deposits.
+                  {selectedAsset === 'custom'
+                    ? `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM). Authorize it from your own SAC issuer, then run Reconcile or Deposit.`
+                    : selectedAsset === 'rwaXAU'
+                      ? `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM). Click Authorize Pod so the server registers the pod in IdentityVerifier and activates it.`
+                      : `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM). Then click Authorize Pod so the server issuer approves it for deposits.`}
                 </p>
               </div>
             </div>
@@ -704,7 +781,7 @@ export function MyPodView({
               >
                 {busyAction === 'Create Pod' ? 'Signing...' : `Create ${selectedAsset === 'custom' ? 'Custom' : selectedAsset} Pod`}
               </PushButton>
-              {pos && pos.status === 'PendingApproval' && selectedAsset !== 'custom' && (
+              {pos && pos.status === 'PendingApproval' && isFaucetPod && (
                 <PushButton
                   size="sm"
                   variant="violet"
@@ -718,11 +795,9 @@ export function MyPodView({
                 <span className="kicker">Requires funded wallet from Step 1</span>
               )}
             </div>
-            {selectedAsset === 'custom' && (
+            {selectedAsset === 'custom' && customRegistered && customRegistered === customSac.trim() && (
               <p className="flow-sub" style={{ marginTop: 6 }}>
-                {customRegistered && customRegistered === customSac.trim()
-                  ? `Custom SAC ${customRegistered.slice(0, 8)}...${customRegistered.slice(-4)} is registered at 50% LTV. After creating the pod, call set_authorized(pod, true) from your own issuer and run Reconcile or Deposit to move it to Active.`
-                  : 'Custom SAC pods are authorized by your own issuer (set_authorized(pod, true)) and auto-activate on Reconcile or Deposit.'}
+                Custom SAC {customRegistered.slice(0, 8)}...{customRegistered.slice(-4)} is registered at 50% LTV (75% liquidation LTV). After creating the pod, call set_authorized(pod, true) from your own issuer and run Reconcile or Deposit to move it to Active.
               </p>
             )}
           </article>
@@ -764,7 +839,7 @@ export function MyPodView({
               <div className="action-row">
                 <div>
                   <strong>Borrow tUSDC</strong>
-                  <span className="flow-sub">Draw cash up to 50% of recorded collateral value.</span>
+                  <span className="flow-sub">Draw cash up to 50% LTV of live USD collateral value (75% liquidation threshold).</span>
                 </div>
                 <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || !isPodOwner || busyAction !== null} onClick={() => handleAction('borrow')}>
                   {busyAction === 'Borrow tUSDC' ? 'Signing...' : 'Borrow'}
@@ -851,7 +926,7 @@ export function MyPodView({
                 className="input"
                 value={loanInput}
                 onChange={(e) => setLoanInput(e.target.value)}
-                placeholder="Loan ID (e.g. 1)"
+                placeholder="Loan ID (1 to 5)"
               />
               <PushButton size="sm" variant="violet" disabled={loading} onClick={() => loadPosition()}>
                 {loading ? 'Loading...' : 'Load ID'}
@@ -928,16 +1003,22 @@ export function MyPodView({
                     <div className="row-kv">
                       <span>Oracle price (USD)</span>
                       <span className="num">
-                        ${(Number(health.oraclePrice) / 10 ** health.oracleDecimals).toFixed(health.oracleDecimals > 7 ? 2 : 2)}
+                        ${(Number(health.oraclePrice) / 10 ** health.oracleDecimals).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                     <div className="row-kv">
                       <span>Collateral value (USD)</span>
-                      <span className="num">${(Number(health.collateralUsd) / Number(SCALE)).toFixed(2)}</span>
+                      <span className="num">
+                        ${(Number(health.collateralUsd) / Number(SCALE)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
                     </div>
                     <div className="row-kv">
                       <span>Dynamic max borrow</span>
-                      <span className="num">${(Number(health.maxDebt) / Number(SCALE)).toFixed(2)}</span>
+                      <span className="num" style={{ color: pos.status === 'Quarantined' ? 'var(--quarantined-on-slab)' : undefined }}>
+                        {pos.status === 'Quarantined'
+                          ? '$0.00 (Quarantined)'
+                          : `$${(Number(health.maxDebt) / Number(SCALE)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      </span>
                     </div>
                     <div className="row-kv">
                       <span>Feed / health</span>
@@ -960,7 +1041,17 @@ export function MyPodView({
                   </button>
                 </div>
                 <p className="slab-note" style={{ marginTop: 12, fontSize: 13 }}>
-                  Pod #1 shows 0.00 collateral because its 500.00 tTBILL was withdrawn intact after the Attack Lab test. Pod #2 shows 400.00 clawed back and Quarantined status.
+                  {pos.loanId.toString() === '1'
+                    ? 'Pod #1 shows 0.00 collateral because its 500.00 tTBILL was withdrawn intact after the Attack Lab test.'
+                    : pos.loanId.toString() === '2'
+                      ? 'Pod #2 is pinned on v1, shows 400.00 tTBILL clawed back, and remains Quarantined after its residual 100.00 was swept (150.00 tUSDC FirstLossDeficit).'
+                      : pos.loanId.toString() === '3'
+                        ? 'Pod #3 holds 400.00 tEUR on the classic SAC rail, priced live via Reflector EUR/USD (14 decimals).'
+                        : pos.loanId.toString() === '4'
+                          ? 'Pod #4 holds 2.00 rwaXAU on OpenZeppelin ERC-3643, staying Active and priced live via Reflector XAU/USD.'
+                          : pos.loanId.toString() === '5'
+                            ? 'Pod #5 holds 1.00 residual rwaXAU after 1.00 was partially frozen and seized via forced_transfer, keeping Pod #5 Quarantined.'
+                            : 'Live Soroban position read directly from the Coordinator and SEP-40 price feed on Stellar Testnet.'}
                 </p>
               </div>
             ) : null}

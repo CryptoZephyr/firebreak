@@ -634,3 +634,116 @@ fn deterministic_64_scenario_isolation_invariants() {
         }
     }
 }
+
+#[test]
+fn direct_pod_release_bypass_is_rejected_without_coordinator_auth() {
+    let (env, _alice, bob, _liq, ttbill_id, _teur_id, _tusdc_id, _coord_id, coord) = setup_env();
+    let ttbill_admin = StellarAssetClient::new(&env, &ttbill_id);
+
+    let (bob_loan, bob_pod) = coord.create_pod(&bob, &ttbill_id);
+    ttbill_admin.set_authorized(&bob_pod, &true);
+    coord.deposit(&bob, &bob_loan, &500);
+
+    // Disable mock_all_auths so coordinator.require_auth() is enforced strictly.
+    env.set_auths(&[]);
+    let pod_client = firebreak_pod::FirebreakPodClient::new(&env, &bob_pod);
+    assert!(pod_client.try_release(&bob, &100).is_err());
+}
+
+#[test]
+fn cross_owner_pin_to_wasm_is_rejected() {
+    let (env, _alice, bob, _liq, ttbill_id, _teur_id, _tusdc_id, _coord_id, coord) = setup_env();
+    let (_bob_loan, bob_pod) = coord.create_pod(&bob, &ttbill_id);
+    let dummy_hash = BytesN::from_array(&env, &[5u8; 32]);
+
+    // Without Bob's owner authorization, pin_to_wasm must fail.
+    env.set_auths(&[]);
+    let pod_client = firebreak_pod::FirebreakPodClient::new(&env, &bob_pod);
+    assert!(pod_client.try_pin_to_wasm(&dummy_hash).is_err());
+}
+
+#[test]
+fn adversarial_access_and_state_refusals() {
+    let (env, alice, bob, _liq, ttbill_id, _teur_id, _tusdc_id, _coord_id, coord) = setup_env();
+    let ttbill_admin = StellarAssetClient::new(&env, &ttbill_id);
+
+    // Unregistered SAC fails with AssetNotRegistered (#3), then succeeds after registration.
+    let custom_issuer = Address::generate(&env);
+    let custom_sac = env.register_stellar_asset_contract_v2(custom_issuer).address();
+    assert_eq!(
+        coord.try_create_pod(&alice, &custom_sac),
+        Err(Ok(FirebreakError::AssetNotRegistered))
+    );
+    coord.register_asset(
+        &custom_sac,
+        &Symbol::new(&env, "tCUST"),
+        &5_000,
+        &7_500,
+        &AssetKind::Sac,
+        &PriceSource::FixedPar,
+    );
+    let (_custom_loan, _custom_pod) = coord.create_pod(&alice, &custom_sac);
+
+    // Brand-new PendingApproval pod rejects deposit, borrow, and withdraw with #5.
+    let (alice_loan, alice_pod) = coord.create_pod(&alice, &ttbill_id);
+    let (bob_loan, bob_pod) = coord.create_pod(&bob, &ttbill_id);
+    assert_eq!(
+        coord.try_deposit(&alice, &alice_loan, &100),
+        Err(Ok(FirebreakError::PodNotAuthorized))
+    );
+    assert_eq!(
+        coord.try_borrow(&alice, &alice_loan, &50),
+        Err(Ok(FirebreakError::PodNotAuthorized))
+    );
+    assert_eq!(
+        coord.try_withdraw(&alice, &alice_loan, &50),
+        Err(Ok(FirebreakError::PodNotAuthorized))
+    );
+    assert_eq!(coord.position(&alice_loan).status, PodStatus::PendingApproval);
+
+    // Authorize pods and deposit collateral.
+    ttbill_admin.set_authorized(&alice_pod, &true);
+    ttbill_admin.set_authorized(&bob_pod, &true);
+    coord.deposit(&alice, &alice_loan, &500);
+    coord.deposit(&bob, &bob_loan, &500);
+
+    // Cross-owner deposit, borrow, and withdraw fail with Unauthorized (#11).
+    assert_eq!(
+        coord.try_deposit(&bob, &alice_loan, &100),
+        Err(Ok(FirebreakError::Unauthorized))
+    );
+    assert_eq!(
+        coord.try_borrow(&bob, &alice_loan, &100),
+        Err(Ok(FirebreakError::Unauthorized))
+    );
+    assert_eq!(
+        coord.try_withdraw(&bob, &alice_loan, &100),
+        Err(Ok(FirebreakError::Unauthorized))
+    );
+
+    // Sweeping an Active (non-quarantined) pod fails with PodNotQuarantined (#12).
+    let unreg_liq = Address::generate(&env);
+    assert_eq!(
+        coord.try_sweep_quarantined(&unreg_liq, &alice_loan),
+        Err(Ok(FirebreakError::Unauthorized))
+    );
+    coord.register_liquidator(&unreg_liq);
+    assert_eq!(
+        coord.try_sweep_quarantined(&unreg_liq, &alice_loan),
+        Err(Ok(FirebreakError::PodNotQuarantined))
+    );
+
+    // Registered liquidator lacking SAC authorization cannot sweep a quarantined pod.
+    ttbill_admin.set_authorized(&bob_pod, &false);
+    ttbill_admin.clawback(&bob_pod, &100);
+    coord.reconcile(&bob_loan);
+    ttbill_admin.set_authorized(&bob_pod, &true);
+    assert!(coord.try_sweep_quarantined(&unreg_liq, &bob_loan).is_err());
+
+    // Wrong-contract CAP-84 MuxedAddress fails with InvalidRepaymentAddress (#10).
+    let wrong_muxed = MuxedAddress::new(ttbill_id.clone(), alice_loan);
+    assert_eq!(
+        coord.try_repay_via_muxed(&alice, &wrong_muxed, &50),
+        Err(Ok(FirebreakError::InvalidRepaymentAddress))
+    );
+}

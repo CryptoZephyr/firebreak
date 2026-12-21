@@ -1,9 +1,12 @@
 import {
+  Address,
   Asset,
+  Contract,
   Horizon,
   Networks,
   Operation,
   TransactionBuilder,
+  nativeToScVal,
   rpc,
   scValToNative,
   xdr,
@@ -189,9 +192,35 @@ export async function sendAssetPayment(
   }
 }
 
+export async function getSorobanTokenBalance(
+  tokenContractId: string,
+  accountAddress: string,
+  rpcUrl = DEFAULT_TESTNET_RPC,
+  networkPassphrase = Networks.TESTNET,
+): Promise<string> {
+  const server = new rpc.Server(rpcUrl);
+  const account = await server.getAccount(accountAddress);
+  const token = new Contract(tokenContractId);
+  const rawTx = new TransactionBuilder(account, {
+    fee: '100000',
+    networkPassphrase,
+  })
+    .addOperation(token.call('balance', new Address(accountAddress).toScVal()))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(rawTx);
+  if (rpc.Api.isSimulationError(sim) || !sim.result?.retval) {
+    return '0';
+  }
+  const raw = BigInt(scValToNative(sim.result.retval));
+  const whole = raw / 10_000_000n;
+  const frac = (raw % 10_000_000n).toString().padStart(7, '0').replace(/0+$/, '');
+  return frac ? `${whole.toString()}.${frac}` : whole.toString();
+}
+
 export async function faucetMint(
   address: string,
-  asset: 'tTBILL' | 'tEUR' | 'tUSDC',
+  asset: 'tTBILL' | 'tEUR' | 'rwaXAU' | 'tUSDC',
   amount = 1000,
 ): Promise<{ txHash: string; asset: string; amount: number }> {
   const res = await fetch('/api/faucet', {
@@ -214,7 +243,7 @@ export async function faucetMint(
 export async function faucetAuthorizePod(
   loanId: string,
   podAddress: string,
-  asset: 'tTBILL' | 'tEUR',
+  asset: 'tTBILL' | 'tEUR' | 'rwaXAU',
 ): Promise<{ txHash: string; status: string }> {
   const res = await fetch('/api/faucet', {
     method: 'POST',

@@ -22,7 +22,7 @@ const ACTIVATION_STEPS = [
   {
     step: '2',
     title: 'Create or inspect a pod',
-    detail: 'Deploy a segregated pod for tTBILL or tEUR, or query live on-chain positions without a wallet.',
+    detail: 'Deploy a segregated pod for tTBILL, tEUR, or OZ ERC-3643 rwaXAU, or query live on-chain positions without a wallet.',
   },
   {
     step: '3',

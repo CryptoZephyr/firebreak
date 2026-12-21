@@ -11,6 +11,7 @@ import {
   TransactionBuilder,
   nativeToScVal,
   rpc,
+  xdr,
 } from '@stellar/stellar-sdk';
 
 const HORIZON_URL = 'https://horizon-testnet.stellar.org';
@@ -347,6 +348,9 @@ export default async function handler(req: any, res: any) {
           new Address(asset).toScVal(),
           nativeToScVal(symbol, { type: 'symbol' }),
           nativeToScVal(5000, { type: 'u32' }),
+          nativeToScVal(7500, { type: 'u32' }),
+          nativeToScVal(0, { type: 'u32' }),
+          xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('FixedPar')]),
         ),
       );
 
@@ -357,6 +361,7 @@ export default async function handler(req: any, res: any) {
         asset,
         symbol,
         ltvBps: 5000,
+        liquidationLtvBps: 7500,
         txHash,
       });
     }

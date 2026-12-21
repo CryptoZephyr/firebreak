@@ -37,7 +37,7 @@ export function SdkView() {
     <section className="view-stack" aria-label="SDK quickstart and deployment">
       <div className="page-head">
         <div>
-          <p className="kicker">Published packages v0.2.0 · MIT License</p>
+          <p className="kicker">firebreak-sdk@0.2.0 · firebreak-client@0.2.1 · MIT License</p>
           <h1 className="page-title">Drop Firebreak into any Soroban vault.</h1>
           <p className="page-lead">
             Supports both classic regulated SACs and OpenZeppelin ERC-3643 RWA tokens with live SEP-40 Reflector oracle pricing.
@@ -103,12 +103,17 @@ export function SdkView() {
               </tr>
               <tr>
                 <td>rwaXAU (OZ ERC-3643)</td>
-                <td className="mono">{(manifest.contracts as Record<string, unknown>).ozRwa ? String((manifest.contracts as Record<string, unknown>).ozRwa) : 'Pending deploy'}</td>
+                <td className="mono">{manifest.contracts.ozRwa}</td>
                 <td className="num">OzRwa · SEP-40 XAU</td>
               </tr>
               <tr>
+                <td>IdentityVerifier (OZ)</td>
+                <td className="mono">{manifest.contracts.ozVerifier}</td>
+                <td className="num">{manifest.contracts.ozVerifierBytes.toLocaleString()} B</td>
+              </tr>
+              <tr>
                 <td>Reflector Fiat FX Oracle</td>
-                <td className="mono">CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W</td>
+                <td className="mono">{manifest.contracts.reflectorOracle}</td>
                 <td className="num">SEP-40 · 14 dec</td>
               </tr>
               <tr>
@@ -119,17 +124,17 @@ export function SdkView() {
               <tr>
                 <td>CAP-85 create_pod</td>
                 <td className="mono">ExternalRef {manifest.contracts.fleetTag}</td>
-                <td className="num">{manifest.feesChargedStroops.createPodCap85} str</td>
+                <td className="num">{Number(manifest.feesChargedStroops.createPodCap85).toLocaleString()} str</td>
               </tr>
               <tr>
                 <td>CAP-87 upgrade_pod_fleet</td>
                 <td className="mono">ML-DSA-44 + monotonic nonce</td>
-                <td className="num">{manifest.feesChargedStroops.upgradePodFleetMlDsa} str</td>
+                <td className="num">{Number(manifest.feesChargedStroops.upgradePodFleetMlDsa).toLocaleString()} str</td>
               </tr>
               <tr>
                 <td>CAP-84 repay_via_muxed</td>
                 <td className="mono">W... attribution</td>
-                <td className="num">{manifest.feesChargedStroops.repayViaMuxed} str</td>
+                <td className="num">{Number(manifest.feesChargedStroops.repayViaMuxed).toLocaleString()} str</td>
               </tr>
             </tbody>
           </table>

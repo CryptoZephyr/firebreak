@@ -77,30 +77,31 @@ All fonts are SIL Open Font License and bundled locally via `@fontsource` (zero 
 ### Surface 1: Landing Overview (`#/`)
 
 - Asymmetric hero with plain value prop, primary `--accent-volt` `Launch Pod Desk` CTA, and secondary `Replay Freeze & Clawback` button.
-- Right proof slab (`--slab-violet`): live Pod #1 readout (`500.00 tTBILL` intact vs `300.00 tTBILL` pooled control), `Active` chip (`#7BF0B8` dot), copyable Coordinator ID `CCFEAP3Q...PRX7`, and Stellar Expert link.
-- 3-step activation band and ledger-style Protocol 28 & 30 specification strip reading live bytes and fees from `deployments/testnet.json`.
+- Right proof slab (`--slab-violet`): live Pod #1 readout (`500.00 tTBILL` intact vs `300.00 tTBILL` pooled control), `Active` chip (`#7BF0B8` dot), copyable Coordinator ID `CAGI2EVQ...6PR2`, and Stellar Expert link.
+- 3-step activation band (mentioning `tTBILL`, `tEUR`, and OZ ERC-3643 `rwaXAU`) and ledger-style Protocol 28 & 30 specification strip reading live bytes and fees from `deployments/testnet.json`.
 
 ### Surface 2: Attack Lab (`#/lab`)
 
-- Asset toggle: `tTBILL · 50% LTV` and `tEUR · 50% LTV`.
-- Under `tTBILL`: interactive step bar (`1 Freeze Pod #2` -> `2 Clawback 400` -> `3 Pod #1 Withdraws`) comparing **Pooled Vault (`--sheet-cream`)** (`500.00` to `300.00 tTBILL` in oxblood `#9E1A1A` with warning triangle) against **Firebreak (`--slab-violet`)** (Pod #1 keeping `500.00 tTBILL` intact with `#7BF0B8` dot, plus Pod #2's quarantined row with `#FF9B9B` diamond, `400.00 tTBILL` clawed back, and `150.00 tUSDC FirstLossDeficit`), followed by verified Protocol 30 proof links (`bobPin`, `upgradePodFleet`, `repayViaMuxed`, `reconcileBob`, `sweepBob`, `pooledAliceWithdraw`).
-- Under `tEUR`: honest multi-asset proof displaying registered `tEUR` SAC (`CA4NRW5X...DBUQ`, 50% LTV) and live Pod #3 (`CBCPKLH7...TPWS`, `400.0000000 tEUR`, unaffected by Pod #2's `tTBILL` freeze/clawback) with no mislabeled `tTBILL` tx hashes and a direct action to inspect Pod #3 in `My Pod`.
+- Asset toggle: `tTBILL · 50% LTV`, `tEUR · 50% LTV`, and `rwaXAU · 50% LTV`.
+- Under `tTBILL`: interactive step bar (`1 Freeze Pod #2` -> `2 Clawback 400` -> `3 Pod #1 Withdraws`) comparing Pooled Vault (`--sheet-cream`, `500.00` to `300.00 tTBILL` in oxblood `#9E1A1A` with warning triangle) against Firebreak (`--slab-violet`, Pod #1 keeping `500.00 tTBILL` intact with `#7BF0B8` dot, plus Pod #2's quarantined row with `#FF9B9B` diamond, `400.00 tTBILL` clawed back, and `150.00 tUSDC FirstLossDeficit`), followed by verified Protocol 30 proof links (`bobPin`, `upgradePodFleet`, `repayViaMuxed`, `reconcileBob`, `sweepBob`, `pooledAliceWithdraw`) and direct Pod #1/#2 inspector actions.
+- Under `tEUR`: honest multi-asset proof displaying registered `tEUR` SAC (`CC4X345U...7UYG`, 50% / 75% LTV), Reflector Fiat FX Oracle (`CCSSOHTB...NV4W`, SEP-40 EUR/USD), and live Pod #3 (`CDZ4PSYN...7KGG`, `400.0000000 tEUR`) with its create tx and a direct action to inspect Pod #3 in `My Pod`.
+- Under `rwaXAU`: interactive 3-step OpenZeppelin ERC-3643 replay (`1 Partial Freeze #5` -> `2 Forced Transfer #5` -> `3 Reconcile Pod #5`) with live `rwaXAU` (`CA6IVOIG...ZAX5`), `IdentityVerifier` (`CD7IYS63...5U6B`), and Reflector XAU/USD oracle quote, comparing Pod #4 (`2.0000000 rwaXAU` Active) against Pod #5 (`1.0000000` seized / `1.0000000` residual Quarantined) with Deployment #4 transaction links and direct Pod #4/#5 inspector actions.
 
 ### Surface 3: My Pod (`#/pod`)
 
-- Guided Steps 1 to 4 on the left: Connect Varial + Friendbot funding + MetaMask Pubnet-only check; Add Trustlines + serverless `/api/faucet` Mint (`tTBILL`, `tEUR`, `tUSDC`) or `Use My Own SAC` (`register_asset` at 50% LTV) + `Send or receive Testnet tokens`; Create Pod (`PendingApproval`) + Authorize Pod; and action rows for `Deposit`, `Borrow`, `Repay` via `W...`, `Withdraw`, `Pin`, and `Reconcile`.
-- Sticky read-only inspector on the right auto-loading Pod #1 with quick switches for Pod #2 (`Quarantined`), Pod #3 (`tEUR`), and any numeric loan ID.
+- Guided Steps 1 to 4 on the left: Connect Varial + Friendbot funding + MetaMask Pubnet-only check + live `rwaXAU` balance; Add Trustlines (classic SACs) + serverless `/api/faucet` Mint (`tTBILL`, `tEUR`, `rwaXAU` auto-KYC + mint, `tUSDC`) or `Use My Own SAC` (`register_asset` at 50% / 75% LTV) + `Send or receive Testnet tokens`; Create Pod (`PendingApproval`) + asset-matched Authorize Pod; and action rows for `Deposit`, `Borrow` (50% LTV / 75% liq threshold), `Repay` via `W...`, `Withdraw`, `Pin`, and `Reconcile`.
+- Sticky read-only inspector on the right auto-loading Pod #1 with quick switches for Pod #2 (`Quarantined`), Pod #3 (`tEUR`), Pod #4 (`rwaXAU Active`), Pod #5 (`rwaXAU Quarantined`), live SEP-40 USD health readout, and any numeric loan ID.
 
 ### Surface 4: SDK (`#/sdk`)
 
-- Copyable 5-call Rust `firebreak-sdk@0.1.0` snippet (crates.io) and `firebreak-client@0.1.0` TypeScript snippet (npm).
-- Verified live Testnet Protocol 30 contract table (`Coordinator`, `PooledVault`, `tTBILL`, `tEUR`, `tUSDC`, measured Horizon `fee_charged` stroops).
+- Copyable 5-call Rust `firebreak-sdk@0.2.0` snippet (crates.io) and `firebreak-client@0.2.1` TypeScript snippet (npm).
+- Verified live Testnet Protocol 30 contract table (`Coordinator`, `PooledVault`, `tTBILL`, `tEUR`, `rwaXAU`, `IdentityVerifier`, `Reflector Fiat FX Oracle`, `tUSDC`, measured Horizon `fee_charged` stroops).
 
 ### Simple Hero Footer (`--slab-violet` full-width band)
 
 - Left: bold `FIREBREAK` wordmark + one-line description (`Segregated RWA custody pods on Stellar Protocol 28 & 30.`).
 - Center: four working links (`Overview`, `Attack Lab`, `My Pod`, `SDK`).
-- Right: bordered hairline badge `Stellar Testnet · Unaudited contracts · Coordinator: CCFEAP3Q...PRX7`.
+- Right: bordered hairline badge `Stellar Testnet · Unaudited contracts · Coordinator: CAGI2EVQ...6PR2`.
 - Zero fake newsletter boxes, zero dead `#` legal links, zero invented APY or audit badges.
 
 ## 6. Mandatory Honesty & Accessibility Rules
