@@ -37,17 +37,61 @@ export const FIREBREAK_ERROR_MESSAGES: Readonly<Record<number, string>> = {
   12: 'PodNotQuarantined',
   13: 'InvalidLtv',
   14: 'InvalidNonce',
+  15: 'StaleOraclePrice',
+  16: 'InvalidOraclePrice',
+  17: 'PositionHealthy',
+  18: 'ArithmeticOverflow',
 };
 
 export function decodeFirebreakError(code: number): string {
   return FIREBREAK_ERROR_MESSAGES[code] ?? `UnknownError(#${code})`;
 }
 
+export type AssetKind = 'Sac' | 'OzRwa';
+
+export const ASSET_KIND_BY_CODE: Readonly<Record<number, AssetKind>> = {
+  0: 'Sac',
+  1: 'OzRwa',
+};
+
+export function decodeAssetKind(raw: number | string | bigint): AssetKind {
+  if (raw === 'Sac' || raw === 'OzRwa') return raw;
+  const mapped = ASSET_KIND_BY_CODE[Number(raw)];
+  if (!mapped) {
+    throw new Error(`Unknown Firebreak AssetKind discriminant: ${String(raw)}`);
+  }
+  return mapped;
+}
+
+export interface Sep40Config {
+  oracle: string;
+  quoteSymbol: string;
+  maxAgeSecs: bigint;
+}
+
+export type PriceSource =
+  | { kind: 'FixedPar' }
+  | { kind: 'Sep40'; config: Sep40Config };
+
 export interface AssetConfig {
   asset: string;
   symbol: string;
   ltvBps: number;
+  liquidationLtvBps: number;
+  assetKind: AssetKind;
+  priceSource: PriceSource;
   active: boolean;
+}
+
+export interface HealthInfo {
+  collateralUsd: bigint;
+  maxDebt: bigint;
+  debt: bigint;
+  oraclePrice: bigint;
+  oracleDecimals: number;
+  oracleTimestamp: bigint;
+  isStale: boolean;
+  healthy: boolean;
 }
 
 export interface PositionInfo {

@@ -234,7 +234,7 @@
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATYON"
                 },
                 {
-                  "i128": "5000"
+                  "i128": "50000"
                 }
               ]
             }
@@ -260,6 +260,19 @@
                 },
                 {
                   "u32": 5000
+                },
+                {
+                  "u32": 7500
+                },
+                {
+                  "u32": 0
+                },
+                {
+                  "vec": [
+                    {
+                      "symbol": "FixedPar"
+                    }
+                  ]
                 }
               ]
             }
@@ -285,6 +298,19 @@
                 },
                 {
                   "u32": 5000
+                },
+                {
+                  "u32": 7500
+                },
+                {
+                  "u32": 0
+                },
+                {
+                  "vec": [
+                    {
+                      "symbol": "FixedPar"
+                    }
+                  ]
                 }
               ]
             }
@@ -750,7 +776,7 @@
   "ledger": {
     "protocol_version": 30,
     "sequence_number": 0,
-    "timestamp": 0,
+    "timestamp": 10000,
     "network_id": "0000000000000000000000000000000000000000000000000000000000000000",
     "base_reserve": 0,
     "min_persistent_entry_ttl": 4096,
@@ -1418,10 +1444,38 @@
                   },
                   {
                     "key": {
+                      "symbol": "asset_kind"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "liquidation_ltv_bps"
+                    },
+                    "val": {
+                      "u32": 7500
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "ltv_bps"
                     },
                     "val": {
                       "u32": 5000
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "price_source"
+                    },
+                    "val": {
+                      "vec": [
+                        {
+                          "symbol": "FixedPar"
+                        }
+                      ]
                     }
                   },
                   {
@@ -1478,10 +1532,38 @@
                   },
                   {
                     "key": {
+                      "symbol": "asset_kind"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "liquidation_ltv_bps"
+                    },
+                    "val": {
+                      "u32": 7500
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "ltv_bps"
                     },
                     "val": {
                       "u32": 5000
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "price_source"
+                    },
+                    "val": {
+                      "vec": [
+                        {
+                          "symbol": "FixedPar"
+                        }
+                      ]
                     }
                   },
                   {
@@ -2819,7 +2901,7 @@
                       "symbol": "amount"
                     },
                     "val": {
-                      "i128": "4750"
+                      "i128": "49750"
                     }
                   },
                   {

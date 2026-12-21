@@ -41,7 +41,16 @@ const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
 
 async function fund(kp, label) {
   const res = await fetch(`${FRIENDBOT_URL}?addr=${encodeURIComponent(kp.publicKey())}`);
-  if (!res.ok) throw new Error(`Friendbot failed for ${label}: ${res.status}`);
+  if (!res.ok) {
+    if (res.status === 400) {
+      const check = await fetch(`https://horizon-testnet.stellar.org/accounts/${encodeURIComponent(kp.publicKey())}`);
+      if (check.ok) {
+        console.log(`  already funded ${label}: ${kp.publicKey()}`);
+        return;
+      }
+    }
+    throw new Error(`Friendbot failed for ${label}: ${res.status}`);
+  }
   console.log(`  funded ${label}: ${kp.publicKey()}`);
 }
 
@@ -148,10 +157,19 @@ async function deployContract(sourceKp, wasmHashHex, args = [], label = 'contrac
 
 async function deploySac(sourceKp, asset, label) {
   const op = Operation.createStellarAssetContract({ asset });
-  const res = await invoke(sourceKp, op, { label: `deploy SAC ${label}` });
-  const contractId = res.returnValue;
-  console.log(`  deployed SAC ${label}: ${contractId} tx=${res.hash}`);
-  return { contractId, tx: res.hash, feeCharged: res.feeCharged };
+  try {
+    const res = await invoke(sourceKp, op, { label: `deploy SAC ${label}` });
+    const contractId = res.returnValue;
+    console.log(`  deployed SAC ${label}: ${contractId} tx=${res.hash}`);
+    return { contractId, tx: res.hash, feeCharged: res.feeCharged };
+  } catch (err) {
+    if (String(err).includes('ExistingValue')) {
+      const contractId = asset.contractId(Networks.TESTNET);
+      console.log(`  existing SAC ${label}: ${contractId}`);
+      return { contractId, tx: null, feeCharged: '0' };
+    }
+    throw err;
+  }
 }
 
 function buildFleetUpgradeMessage(coordinatorId, newWasmHashHex, nonce) {
@@ -266,18 +284,44 @@ async function main() {
   const podV2 = await uploadWasm(admin, path.join(ROOT, 'target/wasm32v1-none/v2/firebreak_pod.wasm'), 'firebreak-pod v2');
   const coordWasm = await uploadWasm(admin, path.join(ROOT, 'target/wasm32v1-none/out/firebreak_coordinator.wasm'), 'firebreak-coordinator');
   const pooledWasm = await uploadWasm(admin, path.join(ROOT, 'target/wasm32v1-none/out/pooled_vault.wasm'), 'pooled-vault');
+  const ozVerifierWasm = await uploadWasm(admin, path.join(ROOT, 'target/wasm32v1-none/out/firebreak_oz_verifier.wasm'), 'firebreak-oz-verifier');
+  const ozRwaWasm = await uploadWasm(admin, path.join(ROOT, 'target/wasm32v1-none/out/firebreak_oz_rwa.wasm'), 'firebreak-oz-rwa');
 
   // 5. Generate ephemeral CAP-87 ML-DSA-44 keypair (in-memory only, secret never saved).
   const mlDsaKeys = ml_dsa44.keygen();
   const mlDsaPkBuf = Buffer.from(mlDsaKeys.publicKey);
   console.log(`  generated ML-DSA-44 keypair (pk=${mlDsaPkBuf.length}B)`);
 
-  // 6. Deploy & initialize FirebreakCoordinator and PooledVault.
+  // 6. Deploy & initialize FirebreakCoordinator, PooledVault, OZ IdentityVerifier, and rwaXAU.
+  const REFLECTOR_ORACLE = 'CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W';
   const coordDep = await deployContract(admin, coordWasm.hashHex, [], 'firebreak-coordinator');
   const pooledDep = await deployContract(admin, pooledWasm.hashHex, [], 'pooled-vault');
+  const ozVerifierDep = await deployContract(admin, ozVerifierWasm.hashHex, [], 'firebreak-oz-verifier');
+  const ozRwaDep = await deployContract(admin, ozRwaWasm.hashHex, [], 'firebreak-oz-rwa (rwaXAU)');
+
   const coord = new Contract(coordDep.contractId);
   const pooled = new Contract(pooledDep.contractId);
+  const ozVerifier = new Contract(ozVerifierDep.contractId);
+  const ozRwa = new Contract(ozRwaDep.contractId);
   const tusdcContract = new Contract(tusdcSac.contractId);
+
+  await invoke(
+    admin,
+    ozVerifier.call('initialize', new Address(issuer.publicKey()).toScVal()),
+    { label: 'ozVerifier.initialize' },
+  );
+  await invoke(
+    admin,
+    ozRwa.call(
+      'initialize',
+      new Address(issuer.publicKey()).toScVal(),
+      new Address(ozVerifierDep.contractId).toScVal(),
+      nativeToScVal(7, { type: 'u32' }),
+      nativeToScVal('Firebreak RWA Gold', { type: 'string' }),
+      nativeToScVal('rwaXAU', { type: 'string' }),
+    ),
+    { label: 'ozRwa.initialize' },
+  );
 
   const initRes = await invoke(
     admin,
@@ -292,7 +336,27 @@ async function main() {
     { label: 'coordinator.initialize' },
   );
 
-  // Register tTBILL (50% demo LTV), tEUR (50% demo LTV), and liquidator.
+  const fixedParScVal = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('FixedPar')]);
+  const sep40ScVal = (quoteSymbol, maxAgeSecs = 86400n) =>
+    xdr.ScVal.scvVec([
+      xdr.ScVal.scvSymbol('Sep40'),
+      xdr.ScVal.scvMap([
+        new xdr.ScMapEntry({
+          key: xdr.ScVal.scvSymbol('max_age_secs'),
+          val: nativeToScVal(maxAgeSecs, { type: 'u64' }),
+        }),
+        new xdr.ScMapEntry({
+          key: xdr.ScVal.scvSymbol('oracle'),
+          val: new Address(REFLECTOR_ORACLE).toScVal(),
+        }),
+        new xdr.ScMapEntry({
+          key: xdr.ScVal.scvSymbol('quote_symbol'),
+          val: nativeToScVal(quoteSymbol, { type: 'symbol' }),
+        }),
+      ]),
+    ]);
+
+  // Register tTBILL (Sac, FixedPar), tEUR (Sac, Reflector EUR/USD), rwaXAU (OzRwa, Reflector XAU/USD).
   await invoke(
     admin,
     coord.call(
@@ -300,8 +364,11 @@ async function main() {
       new Address(ttbillSac.contractId).toScVal(),
       nativeToScVal('tTBILL', { type: 'symbol' }),
       nativeToScVal(5000, { type: 'u32' }),
+      nativeToScVal(7500, { type: 'u32' }),
+      nativeToScVal(0, { type: 'u32' }),
+      fixedParScVal,
     ),
-    { label: 'register_asset tTBILL' },
+    { label: 'register_asset tTBILL (Sac/FixedPar)' },
   );
   await invoke(
     admin,
@@ -310,8 +377,24 @@ async function main() {
       new Address(teurSac.contractId).toScVal(),
       nativeToScVal('tEUR', { type: 'symbol' }),
       nativeToScVal(5000, { type: 'u32' }),
+      nativeToScVal(7500, { type: 'u32' }),
+      nativeToScVal(0, { type: 'u32' }),
+      sep40ScVal('EUR'),
     ),
-    { label: 'register_asset tEUR' },
+    { label: 'register_asset tEUR (Sac/Reflector EUR)' },
+  );
+  await invoke(
+    admin,
+    coord.call(
+      'register_asset',
+      new Address(ozRwaDep.contractId).toScVal(),
+      nativeToScVal('rwaXAU', { type: 'symbol' }),
+      nativeToScVal(5000, { type: 'u32' }),
+      nativeToScVal(7500, { type: 'u32' }),
+      nativeToScVal(1, { type: 'u32' }),
+      sep40ScVal('XAU'),
+    ),
+    { label: 'register_asset rwaXAU (OzRwa/Reflector XAU)' },
   );
   await invoke(
     admin,
@@ -627,6 +710,101 @@ async function main() {
 
   console.log(`7. Isolation proof: bobStatus=${bobStatus}, bobClawedBack=${bobDelta}, aliceFirebreakWithdraw=500, alicePooledWithdraw=${Number(pooledAliceWithdraw.returnValue) / Number(SCALE)}, deficit=${Number(deficitAfter) / Number(SCALE)}`);
 
+  // 8. Live OpenZeppelin v0.8.0 ERC-3643 (rwaXAU) + Reflector XAU/USD proof.
+  const rwaPod1Res = await invoke(
+    admin,
+    coord.call('create_pod', new Address(alice.publicKey()).toScVal(), new Address(ozRwaDep.contractId).toScVal()),
+    { label: 'create_pod rwaXAU #4' },
+  );
+  const [rwaLoan1, rwaPod1Id] = rwaPod1Res.returnValue;
+
+  const rwaPod2Res = await invoke(
+    admin,
+    coord.call('create_pod', new Address(bob.publicKey()).toScVal(), new Address(ozRwaDep.contractId).toScVal()),
+    { label: 'create_pod rwaXAU #5' },
+  );
+  const [rwaLoan2, rwaPod2Id] = rwaPod2Res.returnValue;
+
+  for (const target of [alice.publicKey(), bob.publicKey(), liquidator.publicKey(), rwaPod1Id, rwaPod2Id]) {
+    await invoke(
+      issuer,
+      ozVerifier.call(
+        'set_verified',
+        new Address(target).toScVal(),
+        nativeToScVal(true, { type: 'bool' }),
+        new Address(issuer.publicKey()).toScVal(),
+      ),
+      { label: 'ozVerifier.set_verified' },
+    );
+  }
+
+  await invoke(
+    issuer,
+    ozRwa.call(
+      'mint',
+      new Address(alice.publicKey()).toScVal(),
+      nativeToScVal(10n * SCALE, { type: 'i128' }),
+      new Address(issuer.publicKey()).toScVal(),
+    ),
+    { label: 'ozRwa.mint alice' },
+  );
+  await invoke(
+    issuer,
+    ozRwa.call(
+      'mint',
+      new Address(bob.publicKey()).toScVal(),
+      nativeToScVal(10n * SCALE, { type: 'i128' }),
+      new Address(issuer.publicKey()).toScVal(),
+    ),
+    { label: 'ozRwa.mint bob' },
+  );
+
+  await invoke(
+    alice,
+    coord.call('deposit', new Address(alice.publicKey()).toScVal(), nativeToScVal(rwaLoan1, { type: 'u64' }), nativeToScVal(2n * SCALE, { type: 'i128' })),
+    { label: 'deposit rwaXAU #4' },
+  );
+  await invoke(
+    bob,
+    coord.call('deposit', new Address(bob.publicKey()).toScVal(), nativeToScVal(rwaLoan2, { type: 'u64' }), nativeToScVal(2n * SCALE, { type: 'i128' })),
+    { label: 'deposit rwaXAU #5' },
+  );
+
+  const rwaHealth4 = await invoke(
+    alice,
+    coord.call('health', nativeToScVal(rwaLoan1, { type: 'u64' })),
+    { label: 'health rwaXAU #4 (Reflector XAU)' },
+  );
+  const rwaFreezeRes = await invoke(
+    issuer,
+    ozRwa.call(
+      'freeze_partial_tokens',
+      new Address(rwaPod2Id).toScVal(),
+      nativeToScVal(1n * SCALE, { type: 'i128' }),
+      new Address(issuer.publicKey()).toScVal(),
+    ),
+    { label: 'ozRwa.freeze_partial_tokens #5' },
+  );
+  const rwaForcedRes = await invoke(
+    issuer,
+    ozRwa.call(
+      'forced_transfer',
+      new Address(rwaPod2Id).toScVal(),
+      new Address(liquidator.publicKey()).toScVal(),
+      nativeToScVal(1n * SCALE, { type: 'i128' }),
+      new Address(issuer.publicKey()).toScVal(),
+    ),
+    { label: 'ozRwa.forced_transfer #5' },
+  );
+  const rwaReconcile5Res = await invoke(
+    admin,
+    coord.call('reconcile', nativeToScVal(rwaLoan2, { type: 'u64' })),
+    { label: 'reconcile rwaXAU #5' },
+  );
+  const rwaPos4 = (await invoke(admin, coord.call('position', nativeToScVal(rwaLoan1, { type: 'u64' })), { label: 'position #4' })).returnValue;
+  const rwaPos5 = (await invoke(admin, coord.call('position', nativeToScVal(rwaLoan2, { type: 'u64' })), { label: 'position #5' })).returnValue;
+  console.log(`8. OZ rwaXAU proof: pod4Status=${rwaPos4.status}, pod5Status=${rwaPos5.status}, pod5ClawedBack=${rwaPos5.clawed_back}`);
+
   // Write public deployment manifest (zero secret keys).
   const outDir = path.join(ROOT, 'deployments');
   fs.mkdirSync(outDir, { recursive: true });
@@ -634,26 +812,42 @@ async function main() {
     network: 'testnet',
     protocol: 30,
     timestamp: new Date().toISOString(),
+    oracles: {
+      reflectorFiatFx: {
+        contractId: REFLECTOR_ORACLE,
+        decimals: 14,
+        resolutionSecs: 300,
+        base: 'USD',
+      },
+    },
     assets: {
-      tTBILL: { code: 'tTBILL', contractId: ttbillSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 5000 },
-      tEUR: { code: 'tEUR', contractId: teurSac.contractId, issuer: issuer.publicKey(), regulated: true, ltvBps: 5000 },
+      tTBILL: { code: 'tTBILL', contractId: ttbillSac.contractId, issuer: issuer.publicKey(), regulated: true, assetKind: 'Sac', priceSource: 'FixedPar', ltvBps: 5000, liquidationLtvBps: 7500 },
+      tEUR: { code: 'tEUR', contractId: teurSac.contractId, issuer: issuer.publicKey(), regulated: true, assetKind: 'Sac', priceSource: 'Sep40:EUR', ltvBps: 5000, liquidationLtvBps: 7500 },
+      rwaXAU: { code: 'rwaXAU', contractId: ozRwaDep.contractId, verifier: ozVerifierDep.contractId, issuer: issuer.publicKey(), regulated: true, assetKind: 'OzRwa', priceSource: 'Sep40:XAU', ltvBps: 5000, liquidationLtvBps: 7500 },
       tUSDC: { code: 'tUSDC', contractId: tusdcSac.contractId, issuer: cashIssuer.publicKey(), regulated: false },
     },
     contracts: {
       coordinator: coordDep.contractId,
       pooledVault: pooledDep.contractId,
+      ozRwa: ozRwaDep.contractId,
+      ozVerifier: ozVerifierDep.contractId,
+      reflectorOracle: REFLECTOR_ORACLE,
       podV1WasmHash: podV1.hashHex,
       podV2WasmHash: podV2.hashHex,
       podV1Bytes: podV1.size,
       podV2Bytes: podV2.size,
       coordinatorBytes: coordWasm.size,
       pooledVaultBytes: pooledWasm.size,
+      ozRwaBytes: ozRwaWasm.size,
+      ozVerifierBytes: ozVerifierWasm.size,
       fleetTag: FLEET_TAG,
     },
     pods: {
       aliceTBILL: { loanId: String(aliceLoanId), contractId: alicePodId, versionAfterUpgrade: aliceVerAfter },
       bobTBILL: { loanId: String(bobLoanId), contractId: bobPodId, versionAfterUpgrade: bobVerAfter, status: bobStatus },
       aliceTEUR: { loanId: String(aliceEurLoanId), contractId: aliceEurPodId },
+      rwaXAUActive: { loanId: String(rwaLoan1), contractId: rwaPod1Id, status: 'Active' },
+      rwaXAUQuarantined: { loanId: String(rwaLoan2), contractId: rwaPod2Id, status: 'Quarantined' },
     },
     muxedRepayment: {
       aliceLoanId: String(aliceLoanId),
@@ -674,6 +868,9 @@ async function main() {
       aliceFirebreakWithdrawIntact: aliceWithdrawRes.ok,
       alicePooledWithdrawTokens: Number(pooledAliceWithdraw.returnValue) / Number(SCALE),
       firstLossDeficitTokens: Number(deficitAfter) / Number(SCALE),
+      rwaXauPod4Active: Number(rwaPos4.status) === 1,
+      rwaXauPod5Quarantined: Number(rwaPos5.status) === 2,
+      rwaXauHealthOraclePrice: String(rwaHealth4.returnValue?.oracle_price ?? '0'),
     },
     feesChargedStroops: {
       createPodCap85: alicePodRes.feeCharged,
@@ -702,6 +899,11 @@ async function main() {
       aliceWithdrawIntact: aliceWithdrawRes.hash,
       sweepBob: sweepRes.hash,
       pooledAliceWithdraw: pooledAliceWithdraw.hash,
+      rwaCreatePod4: rwaPod1Res.hash,
+      rwaCreatePod5: rwaPod2Res.hash,
+      rwaFreezePartialPod5: rwaFreezeRes.hash,
+      rwaForcedTransferPod5: rwaForcedRes.hash,
+      rwaReconcilePod5: rwaReconcile5Res.hash,
     },
   };
 

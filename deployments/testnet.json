@@ -1,63 +1,103 @@
 {
   "network": "testnet",
   "protocol": 30,
-  "timestamp": "2026-12-20T22:27:52.197Z",
+  "timestamp": "2026-12-21T11:36:03.805Z",
+  "oracles": {
+    "reflectorFiatFx": {
+      "contractId": "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
+      "decimals": 14,
+      "resolutionSecs": 300,
+      "base": "USD"
+    }
+  },
   "assets": {
     "tTBILL": {
       "code": "tTBILL",
-      "contractId": "CCVPKTUX5O4NOYLG5KMIP6QPCHGMJUSDEYCRR5SA3H5V2FGYBTSRF5RM",
-      "issuer": "GDPHWCV7NH6ALXFG76JR4DNUTTPMUAQWMOUZ5NQFK4JUDZWXGOK5WG3J",
+      "contractId": "CDJFXSTQR6YLL7LZEQVRZRATSPGPLMEHMDRQLJ3VSBBMZUBMYBWJB3PF",
+      "issuer": "GAQB3T3BN6FYWLBM6RZBIWLCRLFKHN3LWQDJ2SQGN3LF3TYAX32XPAD3",
       "regulated": true,
-      "ltvBps": 5000
+      "assetKind": "Sac",
+      "priceSource": "FixedPar",
+      "ltvBps": 5000,
+      "liquidationLtvBps": 7500
     },
     "tEUR": {
       "code": "tEUR",
-      "contractId": "CA4NRW5XIB65NAUTGIXNFWCTWRE7RVFYS6NYHWXEFMNXK4NFU2DIDBUQ",
-      "issuer": "GDPHWCV7NH6ALXFG76JR4DNUTTPMUAQWMOUZ5NQFK4JUDZWXGOK5WG3J",
+      "contractId": "CC4X345U44XE6QMXDBQBCAMGNKUYAQL3CETDQU622XVL3F3ZXPNF7UYG",
+      "issuer": "GAQB3T3BN6FYWLBM6RZBIWLCRLFKHN3LWQDJ2SQGN3LF3TYAX32XPAD3",
       "regulated": true,
-      "ltvBps": 5000
+      "assetKind": "Sac",
+      "priceSource": "Sep40:EUR",
+      "ltvBps": 5000,
+      "liquidationLtvBps": 7500
+    },
+    "rwaXAU": {
+      "code": "rwaXAU",
+      "contractId": "CA6IVOIG337ZNQ55YWTUSRV4JDYGW63USLE4NR5IH237ZDO6XWF6ZAX5",
+      "verifier": "CD7IYS63TG6YLVAUDFV6HXZDIENINWVMQ6QSV3EQ6IAJCG5GFARJ5U6B",
+      "issuer": "GAQB3T3BN6FYWLBM6RZBIWLCRLFKHN3LWQDJ2SQGN3LF3TYAX32XPAD3",
+      "regulated": true,
+      "assetKind": "OzRwa",
+      "priceSource": "Sep40:XAU",
+      "ltvBps": 5000,
+      "liquidationLtvBps": 7500
     },
     "tUSDC": {
       "code": "tUSDC",
-      "contractId": "CAUWTATPR3WPEC6PHP6GJFJ56VHSABCIJOVRXOF7CIDWYSBXJSQXBK3W",
-      "issuer": "GBF6K5XDT2ICFZ62UTB4MKQYN66TEZBQPEAMOLQB264WP7JQXW7KVJZQ",
+      "contractId": "CCA3XS5VLSWDXIF674UGEMOM4JCE6AJ2GDOM7BWEQ5YXBSRPQOVJUMK3",
+      "issuer": "GCWQXPGI2IQZGT6KTJKLLN3TLHIDXZXWYWQKRTFVSG4M5TQPDO2SFBSH",
       "regulated": false
     }
   },
   "contracts": {
-    "coordinator": "CCFEAP3Q3PLFHX6WILS7QQIOGADKSN5TOMDMN7YKUYMGJFMTFZFAPRX7",
-    "pooledVault": "CDW4AOBFK66XEO6CQPJFAEGQESMD77HL673CRENCSHCD6ZEMGKTQZ3UX",
+    "coordinator": "CAGI2EVQEIQ4N42UR25D3AVGIOWTCUXRZ63PEXQ3DVTACUQ6JPOC6PR2",
+    "pooledVault": "CCQSHP3BNVPREUULH2HRV4DH3INSLOUWOA33ORIMWZJQRZRNMIPGKKXE",
+    "ozRwa": "CA6IVOIG337ZNQ55YWTUSRV4JDYGW63USLE4NR5IH237ZDO6XWF6ZAX5",
+    "ozVerifier": "CD7IYS63TG6YLVAUDFV6HXZDIENINWVMQ6QSV3EQ6IAJCG5GFARJ5U6B",
+    "reflectorOracle": "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W",
     "podV1WasmHash": "472a771f95032f73e9b188d9f9cea69fe30c4f37ea3c5fbcee9b8a5816cc4ab9",
     "podV2WasmHash": "d86e5d45480716388d78c41d5ba77b98db4e457aa6eef3ac19571f7d96c8a610",
     "podV1Bytes": 2491,
     "podV2Bytes": 2491,
-    "coordinatorBytes": 19119,
+    "coordinatorBytes": 27622,
     "pooledVaultBytes": 5430,
+    "ozRwaBytes": 7886,
+    "ozVerifierBytes": 2662,
     "fleetTag": "FIREBREAK_POD"
   },
   "pods": {
     "aliceTBILL": {
       "loanId": "1",
-      "contractId": "CACQSJPMRTAA5EAJAMNFEXAHVM2DOW4OPU5V3PC5RTHGBJECWVPZHM64",
+      "contractId": "CCAAFKEM5PN5HQVLOIWV7G4RT2Z6TBA4O4KL4ZCQIVTLE6J2V26L4OYK",
       "versionAfterUpgrade": 2
     },
     "bobTBILL": {
       "loanId": "2",
-      "contractId": "CAJCYLZFFXPQ3I3NCKW5W6BGDANZLQGJMJ6OPYVMV4BY653INJJA5J74",
+      "contractId": "CCW2F4QNFAHI35X2QZVS5ACB4GTPDL7SD4RS33Z42XOZV6C6SB35Z7AU",
       "versionAfterUpgrade": 1,
       "status": "Quarantined"
     },
     "aliceTEUR": {
       "loanId": "3",
-      "contractId": "CBCPKLH7S4P7VUNJYJVF3GDYHXTG3RIPJROYTXL7RT6VKSQBQDD2TPWS"
+      "contractId": "CDZ4PSYNV2PB425DC6AJSW7G4SUN5GNYC3L6HDRPZMXZVR6JGSAX7KGG"
+    },
+    "rwaXAUActive": {
+      "loanId": "4",
+      "contractId": "CAAZF3FQ67CEMZXNSNOFADN7OS2Z2SHTYDS4OFBWTIVJZMCQKWZMBY2R",
+      "status": "Active"
+    },
+    "rwaXAUQuarantined": {
+      "loanId": "5",
+      "contractId": "CCBKNMHVYNYIQAA7ECYWUS4Q2GK4EQXREDQNOQR7C2STMT3GASS4EQGU",
+      "status": "Quarantined"
     }
   },
   "muxedRepayment": {
     "aliceLoanId": "1",
-    "wAddress": "WCFEAP3Q3PLFHX6WILS7QQIOGADKSN5TOMDMN7YKUYMGJFMTFZFAOAAAAAAAAAAAAHY4M",
-    "directTransferTx": "968ba815d9eea6006e712e7cf4c5d223c2a68c6939a4731ac202bd3174b0586a",
+    "wAddress": "WAGI2EVQEIQ4N42UR25D3AVGIOWTCUXRZ63PEXQ3DVTACUQ6JPOC6AAAAAAAAAAAAEVTS",
+    "directTransferTx": "d0a5e0c6eac4d385e8a2fb20d46e52b2c578561b581372e439704ac495d3262e",
     "directMuxedIdObserved": null,
-    "repayTx": "ecb644f4c3dbda2c45d35b59e851157ed8304e4efeb640d7c95b5534b7fd10cc"
+    "repayTx": "bf1a402870dc8151633a1ddc3857b14ced69519d04c612918f9b31f7e1eb4e69"
   },
   "checks": {
     "preAuthRefusedWithError5": true,
@@ -70,34 +110,42 @@
     "bobQuarantinedAfterClawback": true,
     "aliceFirebreakWithdrawIntact": true,
     "alicePooledWithdrawTokens": 300,
-    "firstLossDeficitTokens": 150
+    "firstLossDeficitTokens": 150,
+    "rwaXauPod4Active": true,
+    "rwaXauPod5Quarantined": true,
+    "rwaXauHealthOraclePrice": "365612283543795250"
   },
   "feesChargedStroops": {
-    "createPodCap85": "624680",
-    "pinToWasm": "4194",
-    "upgradePodFleetMlDsa": "16799",
+    "createPodCap85": "659810",
+    "pinToWasm": "4193",
+    "upgradePodFleetMlDsa": "16815",
     "directMuxedTransfer": "6741",
-    "repayViaMuxed": "9199",
-    "reconcile": "5287",
-    "sweepQuarantined": "11819"
+    "repayViaMuxed": "9213",
+    "reconcile": "5571",
+    "sweepQuarantined": "12129"
   },
   "txHashes": {
-    "issuerFlags": "264004a887fea2cb8d98431808abe0c5ddf247d4f517d9bffebee3952bffaffe",
-    "mintBalances": "9022ff233f590b18cf0bd2ac3f2477e9faa0bfffc8d634b262f6a9c5ce968ae4",
-    "initialize": "a2e3e13c63e17e2722abd57bc94036cc4785ebb5a96bbabb4ce8fcdf92545091",
-    "aliceCreatePod": "dc58b8fbdaeb7ae9054c1220341029a4b50ba97b4b712ea82fdd2f7d8013dfc0",
-    "bobCreatePod": "8e01f648eed000ab146498f4b109016ac3d504801c128869a3163c28eda02a9a",
-    "aliceEurCreatePod": "fba3a4efb0f88e1a468aa3847bf1e3771d9feb991166d6f96a965327d4800f93",
-    "aliceDeposit": "a6293a82d5d94fd8b8a739c95c20243dd78e2a14bb21d9d8b4e74a2d87e96c93",
-    "bobPin": "9c2be365a7543408ee94782e77c606017c8432b5d5b0eabe5f6ad4fb78f43435",
-    "upgradePodFleet": "627f2cb7ea5200ff55d618215a28e077d63c85617476dfc0b3d056b32d45a617",
-    "directMuxedTransfer": "968ba815d9eea6006e712e7cf4c5d223c2a68c6939a4731ac202bd3174b0586a",
-    "repayViaMuxed": "ecb644f4c3dbda2c45d35b59e851157ed8304e4efeb640d7c95b5534b7fd10cc",
-    "freezeBob": "b3989e3b0ab9ad3064a9776956fa1e2f4bbc4d9ec6ce11ec51445bc5d7bc549e",
-    "clawbackBob": "142dc857a51b70fcb1ca315e035625f9dd167ee3078d241fc3b94550d1218996",
-    "reconcileBob": "cdf623c8906431bd1a33b15508eb05d25975b8389bbb3bc7f161c20425f58090",
-    "aliceWithdrawIntact": "b887fcf5b685a1e95ad80ade2a0e7a2e7c1f29a203f1fae1ea542ed11bb93a3a",
-    "sweepBob": "fdfd195898c8c12ffed89843ee8530431dc61a2601963a28b3b720f716511ad9",
-    "pooledAliceWithdraw": "bf4f12781b33bf6177e6948b1105509dfeb5ef88315f5dbddf211b8f74417c76"
+    "issuerFlags": "2a94385cb02c74d64bc3c94ea76ce066c9ca6d2ff3d54aa968d947245a85b820",
+    "mintBalances": "7ab05def1993708761a89c15a0e28b510da1db48a4c3157e53d5716066fb964d",
+    "initialize": "376db464943dd62d81886d1a3c7e847fccc144d0d10f3f4e091d06b7c4913c89",
+    "aliceCreatePod": "1d98c09b134c93b0e836b101a58778d9df6b463e9f3e877cc2775225d4e034cd",
+    "bobCreatePod": "b28850ca7189ff12f6b377b1053dd99a64b5b0c6df7ecb5efa1336409a5534b0",
+    "aliceEurCreatePod": "cfc575cc1e89a9dc7c12773de91b6f8ebc44f1ccdee29e6370b16990b8108cb2",
+    "aliceDeposit": "07241cbcdb3271f3a4ec3eac6a1bd3d4056874c2b4b6b28280a57213238304bf",
+    "bobPin": "543e3c671167c59584f0fc626d3740c268c6e797154e65aa0efdc1659df04662",
+    "upgradePodFleet": "eb4833e1ab4dfc6f24432222a2200cbeb24865b8ae6d64962063424f4a9525dd",
+    "directMuxedTransfer": "d0a5e0c6eac4d385e8a2fb20d46e52b2c578561b581372e439704ac495d3262e",
+    "repayViaMuxed": "bf1a402870dc8151633a1ddc3857b14ced69519d04c612918f9b31f7e1eb4e69",
+    "freezeBob": "fbd5c49def995d1b06a1117c412cdcb9d934221f5d97270e6c17e330e11d7514",
+    "clawbackBob": "017c198325f901868f84dce53caae09475acb467f2606531870ec81a3f1ae09a",
+    "reconcileBob": "2dad64087c774b4986fd3925610d9334867d953e3d399fdb4ff448fb9e51bd29",
+    "aliceWithdrawIntact": "b751752e115a6345919728ea62328a7b056e7bb88613a8b3c50109fee70cc2dd",
+    "sweepBob": "5912cfa28d88dfd17875f3557d9ef7af9330e0ba763fcb9c7fb73f583635b328",
+    "pooledAliceWithdraw": "84c619c8cee41f82e40bdae734936d99737d40d0d7e1abb933d20b1d59d164a1",
+    "rwaCreatePod4": "70affecd21a546498c2af8651ce63e69d6beb9a34fc20124b6e564e8784e9a45",
+    "rwaCreatePod5": "c2877844359f44fde64bd4f45dc9cbd3a8ba673d8ea8683528cd0398a426930a",
+    "rwaFreezePartialPod5": "dbb73589cbf05803f409bcfca452dd6a68ef8e3279df0167bf5e809b0a186271",
+    "rwaForcedTransferPod5": "cd811072c23a14435ece74af88b4ebbbaf67b9c2ea9d57f708dc616d55821534",
+    "rwaReconcilePod5": "76e7684928e16c0637f24401664e38791ca710b98626035ae341f3e379b925f4"
   }
 }

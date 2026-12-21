@@ -4,6 +4,17 @@ import {
   checkWalletNetworkCompatibility,
   type PositionInfo,
 } from 'firebreak-client';
+
+interface HealthInfo {
+  collateralUsd: bigint;
+  maxDebt: bigint;
+  debt: bigint;
+  oraclePrice: bigint;
+  oracleDecimals: number;
+  oracleTimestamp: bigint;
+  isStale: boolean;
+  healthy: boolean;
+}
 import manifest from '../data/testnet.json';
 import {
   addAssetTrustlines,
@@ -43,9 +54,11 @@ interface MyPodViewProps {
 }
 
 const PRESET_PODS = [
-  { id: '1', label: 'Pod #1 · Active', detail: 'tTBILL, upgraded v2' },
-  { id: '2', label: 'Pod #2 · Frozen', detail: 'tTBILL, pinned v1, 400 clawed back' },
-  { id: '3', label: 'Pod #3 · tEUR', detail: 'tEUR collateral pod' },
+  { id: '1', label: 'Pod #1 · Active', detail: 'tTBILL (Sac · FixedPar, v2)' },
+  { id: '2', label: 'Pod #2 · Frozen', detail: 'tTBILL (Sac · pinned v1, 400 clawed back)' },
+  { id: '3', label: 'Pod #3 · tEUR', detail: 'tEUR (Sac · Reflector EUR/USD)' },
+  { id: '4', label: 'Pod #4 · rwaXAU', detail: 'OZ ERC-3643 Active (Reflector XAU/USD)' },
+  { id: '5', label: 'Pod #5 · rwaXAU Frozen', detail: 'OZ ERC-3643 Quarantined (forced_transfer)' },
 ];
 
 export function MyPodView({
@@ -70,6 +83,7 @@ export function MyPodView({
   const [txNotice, setTxNotice] = useState<{ label: string; hash: string } | null>(null);
 
   const [pos, setPos] = useState<PositionInfo | null>(null);
+  const [health, setHealth] = useState<HealthInfo | null>(null);
   const [podVer, setPodVer] = useState<number | null>(null);
   const [metaMaskNotice, setMetaMaskNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -123,8 +137,15 @@ export function MyPodView({
     try {
       const nextPos = await client.getPosition(id);
       const nextVer = await client.getPodVersion(nextPos.pod);
+      let nextHealth: HealthInfo | null = null;
+      try {
+        nextHealth = await client.getHealth(id);
+      } catch {
+        nextHealth = null;
+      }
       setPos(nextPos);
       setPodVer(nextVer);
+      setHealth(nextHealth);
       setLoanInput(id);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
@@ -902,6 +923,30 @@ export function MyPodView({
                   <span>Debt owed (tUSDC)</span>
                   <span className="num">{formatUnits(pos.debt)}</span>
                 </div>
+                {health && (
+                  <>
+                    <div className="row-kv">
+                      <span>Oracle price (USD)</span>
+                      <span className="num">
+                        ${(Number(health.oraclePrice) / 10 ** health.oracleDecimals).toFixed(health.oracleDecimals > 7 ? 2 : 2)}
+                      </span>
+                    </div>
+                    <div className="row-kv">
+                      <span>Collateral value (USD)</span>
+                      <span className="num">${(Number(health.collateralUsd) / Number(SCALE)).toFixed(2)}</span>
+                    </div>
+                    <div className="row-kv">
+                      <span>Dynamic max borrow</span>
+                      <span className="num">${(Number(health.maxDebt) / Number(SCALE)).toFixed(2)}</span>
+                    </div>
+                    <div className="row-kv">
+                      <span>Feed / health</span>
+                      <span className="mono" style={{ fontSize: 12, color: health.isStale ? 'var(--pending-on-slab)' : health.healthy ? 'var(--active-on-slab)' : 'var(--quarantined-on-slab)' }}>
+                        {health.isStale ? 'Stale quote' : health.healthy ? 'Fresh · Healthy' : 'Unhealthy / Quarantined'}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="row-kv">
                   <span>Repayment W-address</span>
                   <button

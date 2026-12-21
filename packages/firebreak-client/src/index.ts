@@ -20,11 +20,17 @@ export {
 } from './wallet.js';
 export {
   POD_STATUS_BY_CODE,
+  ASSET_KIND_BY_CODE,
   FIREBREAK_ERROR_MESSAGES,
   decodePodStatus,
+  decodeAssetKind,
   decodeFirebreakError,
   type PodStatus,
+  type AssetKind,
+  type Sep40Config,
+  type PriceSource,
   type AssetConfig,
+  type HealthInfo,
   type PositionInfo,
   type StellarNetworkName,
   type FirebreakClientConfig,

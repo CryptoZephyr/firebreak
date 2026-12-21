@@ -18,6 +18,8 @@ POD_VERSION=1 "$STELLAR_BIN" contract build --package firebreak-pod --out-dir ta
 POD_VERSION=2 "$STELLAR_BIN" contract build --package firebreak-pod --out-dir target/wasm32v1-none/v2
 "$STELLAR_BIN" contract build --package firebreak-coordinator --out-dir target/wasm32v1-none/out
 "$STELLAR_BIN" contract build --package pooled-vault --out-dir target/wasm32v1-none/out
+"$STELLAR_BIN" contract build --package firebreak-oz-rwa --out-dir target/wasm32v1-none/out
+"$STELLAR_BIN" contract build --package firebreak-oz-verifier --out-dir target/wasm32v1-none/out
 
 echo "Built optimized Wasm artifacts:"
 ls -lh target/wasm32v1-none/v1/*.wasm target/wasm32v1-none/v2/*.wasm target/wasm32v1-none/out/*.wasm

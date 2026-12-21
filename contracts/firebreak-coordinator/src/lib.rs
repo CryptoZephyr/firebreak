@@ -1,9 +1,13 @@
 #![no_std]
 
-use firebreak_sdk::{AssetConfig, FirebreakError, PodStatus, PositionInfo};
+use firebreak_sdk::{
+    AssetConfig, AssetKind, FirebreakError, HealthInfo, PodStatus, PositionInfo, PriceSource,
+    Sep40Asset, Sep40PriceData,
+};
 use soroban_sdk::{
     contract, contractevent, contractimpl, contracttype, token, xdr::ToXdr, Address, Bytes,
     BytesN, ContractExecutable, ContractExecutableRef, Env, IntoVal, MuxedAddress, String, Symbol,
+    Val,
 };
 
 #[contracttype]
@@ -19,6 +23,15 @@ pub enum DataKey {
     Asset(Address),
     Liquidator(Address),
     Position(u64),
+    LastPrice(Address),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CachedPrice {
+    pub price: i128,
+    pub decimals: u32,
+    pub timestamp: u64,
 }
 
 #[contractevent]
@@ -58,6 +71,8 @@ pub struct PositionLiquidated {
 }
 
 const MAX_BPS: u32 = 10_000;
+const PAR_DECIMALS: u32 = 7;
+const PAR_PRICE: i128 = 10_000_000;
 const ML_DSA_CONTEXT: &[u8] = b"FIREBREAK_FLEET_UPGRADE_V1";
 
 #[contract]
@@ -83,34 +98,46 @@ impl FirebreakCoordinator {
             return Err(FirebreakError::AlreadyInitialized);
         }
 
-        // Set the CAP-85 ExternalRef entry pointing all non-pinned pods to v1 Wasm.
         env.executable_refs().set(&fleet_tag, &pod_wasm_v1);
 
         env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::CashAsset, &cash_asset);
+        env.storage()
+            .instance()
+            .set(&DataKey::CashAsset, &cash_asset);
         env.storage().instance().set(&DataKey::FleetTag, &fleet_tag);
-        env.storage().instance().set(&DataKey::MlDsaPubKey, &ml_dsa_pk);
+        env.storage()
+            .instance()
+            .set(&DataKey::MlDsaPubKey, &ml_dsa_pk);
         env.storage().instance().set(&DataKey::UpgradeNonce, &0_u64);
         env.storage().instance().set(&DataKey::NextLoanId, &1_u64);
-        env.storage().instance().set(&DataKey::FirstLossDeficit, &0_i128);
+        env.storage()
+            .instance()
+            .set(&DataKey::FirstLossDeficit, &0_i128);
         Ok(())
     }
 
-    /// Register a regulated collateral SAC (e.g. `tTBILL`, `tEUR`, or a custom regulated SAC).
+    /// Register a regulated collateral asset (classic `Sac` or OpenZeppelin `OzRwa`)
+    /// with either `FixedPar` or live `Sep40` oracle pricing.
     pub fn register_asset(
         env: Env,
         asset: Address,
         symbol: Symbol,
         ltv_bps: u32,
+        liquidation_ltv_bps: u32,
+        asset_kind: AssetKind,
+        price_source: PriceSource,
     ) -> Result<(), FirebreakError> {
         Self::require_admin(&env)?;
-        if ltv_bps == 0 || ltv_bps > MAX_BPS {
+        if ltv_bps == 0 || ltv_bps > liquidation_ltv_bps || liquidation_ltv_bps > MAX_BPS {
             return Err(FirebreakError::InvalidLtv);
         }
         let cfg = AssetConfig {
             asset: asset.clone(),
             symbol,
             ltv_bps,
+            liquidation_ltv_bps,
+            asset_kind,
+            price_source,
             active: true,
         };
         env.storage().persistent().set(&DataKey::Asset(asset), &cfg);
@@ -126,8 +153,7 @@ impl FirebreakCoordinator {
     }
 
     /// Deploy a segregated CAP-85 `ExternalRef` custody pod for `(owner, asset)`.
-    /// Starts in `PodStatus::PendingApproval` until the issuer authorizes the pod
-    /// (or admin calls `authorize_pod`).
+    /// Starts in `PodStatus::PendingApproval` until issuer authorization is granted.
     pub fn create_pod(
         env: Env,
         owner: Address,
@@ -205,9 +231,9 @@ impl FirebreakCoordinator {
         Ok(())
     }
 
-    /// Deposit regulated SAC collateral into the borrower's dedicated pod.
-    /// Runs `reconcile_inner` first so freezes or clawbacks are detected immediately.
-    /// Explicitly rejects `PendingApproval` (`#5`) and `Quarantined` (`#4`).
+    /// Deposit regulated collateral into the borrower's dedicated pod.
+    /// Runs `reconcile_inner` first so freezes, partial freezes, KYC revocations, or clawbacks
+    /// quarantine immediately. Explicitly rejects `PendingApproval` (`#5`) and `Quarantined` (`#4`).
     pub fn deposit(
         env: Env,
         owner: Address,
@@ -242,9 +268,8 @@ impl FirebreakCoordinator {
         Ok(())
     }
 
-    /// Borrow unrestricted cash (`tUSDC`) from the single shared Coordinator pool
-    /// against collateral isolated in `loan_id`'s segregated pod.
-    /// Runs `reconcile_inner` first to block borrowing against frozen or clawed-back pods.
+    /// Borrow unrestricted `tUSDC` against the borrower's active pod collateral.
+    /// Fails closed with `StaleOraclePrice (#15)` or `InvalidOraclePrice (#16)` on bad SEP-40 quotes.
     pub fn borrow(
         env: Env,
         owner: Address,
@@ -273,14 +298,17 @@ impl FirebreakCoordinator {
             });
         }
 
-        let cfg: AssetConfig = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Asset(info.asset.clone()))
-            .ok_or(FirebreakError::AssetNotRegistered)?;
-
-        let new_debt = info.debt + amount;
-        let max_debt = info.recorded_collateral * (cfg.ltv_bps as i128) / (MAX_BPS as i128);
+        let cfg = Self::load_asset(&env, &info.asset)?;
+        let (price, decimals, _ts, _stale) = Self::resolve_price(&env, &cfg, true)?;
+        let collateral_usd = Self::value_in_usd(info.recorded_collateral, price, decimals)?;
+        let max_debt = collateral_usd
+            .checked_mul(cfg.ltv_bps as i128)
+            .ok_or(FirebreakError::ArithmeticOverflow)?
+            / (MAX_BPS as i128);
+        let new_debt = info
+            .debt
+            .checked_add(amount)
+            .ok_or(FirebreakError::ArithmeticOverflow)?;
         if new_debt > max_debt {
             return Err(FirebreakError::InsufficientCollateral);
         }
@@ -290,23 +318,25 @@ impl FirebreakCoordinator {
             .instance()
             .get(&DataKey::CashAsset)
             .ok_or(FirebreakError::NotInitialized)?;
-        let cash_client = token::Client::new(&env, &cash_asset);
-        let pool_bal = cash_client.balance(&env.current_contract_address());
+        let pool_bal = token::Client::new(&env, &cash_asset).balance(&env.current_contract_address());
         if pool_bal < amount {
             return Err(FirebreakError::InsufficientLiquidity);
         }
 
+        token::Client::new(&env, &cash_asset).transfer(
+            &env.current_contract_address(),
+            &owner,
+            &amount,
+        );
         info.debt = new_debt;
         env.storage()
             .persistent()
             .set(&DataKey::Position(loan_id), &info);
-
-        cash_client.transfer(&env.current_contract_address(), &owner, &amount);
         Ok(())
     }
 
-    /// Repay unrestricted cash (`tUSDC`) into the shared Coordinator pool using a
-    /// CAP-84 muxed contract address (`W...`) whose id identifies the `loan_id`.
+    /// Repay `tUSDC` debt into the shared Coordinator cash pool using a CAP-84 muxed `W...` address.
+    /// Never calls the oracle so repayments stay live during price feed outages.
     /// Plain `C...` addresses (missing muxed id) or mismatched contracts are refused (`#10`).
     pub fn repay_via_muxed(
         env: Env,
@@ -339,7 +369,6 @@ impl FirebreakCoordinator {
             return Err(FirebreakError::InvalidAmount);
         }
 
-        // Send directly to the CAP-84 W... address so the SAC transfer event carries `to_muxed_id`.
         token::Client::new(&env, &cash_asset).transfer(&payer, &target, &repay_amount);
 
         info.debt -= repay_amount;
@@ -349,8 +378,8 @@ impl FirebreakCoordinator {
         Ok(loan_id)
     }
 
-    /// Permissionless reconciliation checking both live SAC authorization and live pod balance.
-    /// Any freeze or clawback shortfall quarantines ONLY this pod, leaving all other borrowers intact.
+    /// Permissionless compliance reconciliation checking both live authorization/freeze/KYC state
+    /// and live pod balance. Never calls the oracle so compliance quarantines cannot be blocked.
     pub fn reconcile(env: Env, loan_id: u64) -> Result<(i128, PodStatus), FirebreakError> {
         let mut info = Self::load_position(&env, loan_id)?;
         let (delta, changed) = Self::reconcile_inner(&env, &mut info);
@@ -363,7 +392,7 @@ impl FirebreakCoordinator {
     }
 
     /// Release unencumbered collateral from a borrower's pod back to `owner`.
-    /// Runs `reconcile_inner` first so frozen or clawed-back pods quarantine immediately.
+    /// Fails closed on stale or invalid SEP-40 prices when the position has active debt.
     pub fn withdraw(
         env: Env,
         owner: Address,
@@ -395,14 +424,14 @@ impl FirebreakCoordinator {
             return Err(FirebreakError::InsufficientCollateral);
         }
 
-        let cfg: AssetConfig = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Asset(info.asset.clone()))
-            .ok_or(FirebreakError::AssetNotRegistered)?;
-
+        let cfg = Self::load_asset(&env, &info.asset)?;
+        let (price, decimals, _ts, _stale) = Self::resolve_price(&env, &cfg, true)?;
         let remaining = info.recorded_collateral - amount;
-        let max_debt = remaining * (cfg.ltv_bps as i128) / (MAX_BPS as i128);
+        let remaining_usd = Self::value_in_usd(remaining, price, decimals)?;
+        let max_debt = remaining_usd
+            .checked_mul(cfg.ltv_bps as i128)
+            .ok_or(FirebreakError::ArithmeticOverflow)?
+            / (MAX_BPS as i128);
         if info.debt > max_debt {
             return Err(FirebreakError::InsufficientCollateral);
         }
@@ -420,28 +449,95 @@ impl FirebreakCoordinator {
         Ok(())
     }
 
-    /// Authorized liquidator sweeps any remaining collateral from a quarantined pod
-    /// and books unpaid debt into `FirstLossDeficit` so healthy borrowers bear zero contagion.
+    /// Authorized liquidator sweeps any remaining collateral from a compliance-quarantined pod
+    /// and books unpaid debt into `FirstLossDeficit` in USD using SEP-40 price (falling back to
+    /// cached last valid price or par if the oracle is offline).
     pub fn sweep_quarantined(
         env: Env,
         liquidator: Address,
         loan_id: u64,
     ) -> Result<i128, FirebreakError> {
-        liquidator.require_auth();
-        let is_liq: bool = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Liquidator(liquidator.clone()))
-            .unwrap_or(false);
-        if !is_liq {
-            return Err(FirebreakError::Unauthorized);
-        }
+        Self::require_liquidator(&env, &liquidator)?;
 
         let mut info = Self::load_position(&env, loan_id)?;
         let _ = Self::reconcile_inner(&env, &mut info);
 
         if info.status != PodStatus::Quarantined {
             return Err(FirebreakError::PodNotQuarantined);
+        }
+
+        let cfg = Self::load_asset(&env, &info.asset)?;
+        let live_bal = token::Client::new(&env, &info.asset).balance(&info.pod);
+        if live_bal > 0 {
+            env.invoke_contract::<()>(
+                &info.pod,
+                &Symbol::new(&env, "release"),
+                (liquidator.clone(), live_bal).into_val(&env),
+            );
+        }
+
+        let seized_usd = match Self::resolve_price(&env, &cfg, false) {
+            Ok((price, decimals, _ts, _stale)) => {
+                Self::value_in_usd(live_bal, price, decimals).unwrap_or(live_bal)
+            }
+            Err(_) => live_bal,
+        };
+        let deficit = if info.debt > seized_usd {
+            info.debt - seized_usd
+        } else {
+            0
+        };
+        Self::add_deficit(&env, deficit);
+
+        PositionLiquidated {
+            loan_id: info.loan_id,
+            asset: info.asset.clone(),
+            liquidator,
+            seized: live_bal,
+            deficit,
+        }
+        .publish(&env);
+
+        info.recorded_collateral = 0;
+        info.debt = 0;
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(loan_id), &info);
+        Ok(live_bal)
+    }
+
+    /// Liquidate an active pod that has breached its `liquidation_ltv_bps` due to a price drop.
+    /// Keeps market price risk cleanly separated from compliance `Quarantined` status.
+    pub fn liquidate_undercollateralized(
+        env: Env,
+        liquidator: Address,
+        loan_id: u64,
+    ) -> Result<i128, FirebreakError> {
+        Self::require_liquidator(&env, &liquidator)?;
+
+        let mut info = Self::load_position(&env, loan_id)?;
+        let _ = Self::reconcile_inner(&env, &mut info);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Position(loan_id), &info);
+
+        if info.status != PodStatus::Active {
+            return Err(match info.status {
+                PodStatus::PendingApproval => FirebreakError::PodNotAuthorized,
+                PodStatus::Quarantined => FirebreakError::PodQuarantined,
+                PodStatus::Active => FirebreakError::PodNotAuthorized,
+            });
+        }
+
+        let cfg = Self::load_asset(&env, &info.asset)?;
+        let (price, decimals, _ts, _stale) = Self::resolve_price(&env, &cfg, true)?;
+        let collateral_usd = Self::value_in_usd(info.recorded_collateral, price, decimals)?;
+        let liq_threshold = collateral_usd
+            .checked_mul(cfg.liquidation_ltv_bps as i128)
+            .ok_or(FirebreakError::ArithmeticOverflow)?
+            / (MAX_BPS as i128);
+        if info.debt <= liq_threshold {
+            return Err(FirebreakError::PositionHealthy);
         }
 
         let live_bal = token::Client::new(&env, &info.asset).balance(&info.pod);
@@ -453,22 +549,13 @@ impl FirebreakCoordinator {
             );
         }
 
-        // Book any uncovered debt against the protocol's first-loss deficit buffer.
-        let deficit = if info.debt > live_bal {
-            info.debt - live_bal
+        let seized_usd = Self::value_in_usd(live_bal, price, decimals)?;
+        let deficit = if info.debt > seized_usd {
+            info.debt - seized_usd
         } else {
             0
         };
-        if deficit > 0 {
-            let current_deficit: i128 = env
-                .storage()
-                .instance()
-                .get(&DataKey::FirstLossDeficit)
-                .unwrap_or(0);
-            env.storage()
-                .instance()
-                .set(&DataKey::FirstLossDeficit, &(current_deficit + deficit));
-        }
+        Self::add_deficit(&env, deficit);
 
         PositionLiquidated {
             loan_id: info.loan_id,
@@ -520,7 +607,6 @@ impl FirebreakCoordinator {
         msg.append(&Bytes::from_array(&env, &nonce.to_be_bytes()));
 
         let ctx = Bytes::from_slice(&env, ML_DSA_CONTEXT);
-        // Panics with Error(Crypto, InvalidInput) on any invalid or replayed signature.
         env.crypto().ml_dsa_44_verify(&pk, &msg, &ml_dsa_sig, &ctx);
 
         let fleet_tag: String = env
@@ -541,11 +627,34 @@ impl FirebreakCoordinator {
         Self::load_position(&env, loan_id)
     }
 
+    pub fn health(env: Env, loan_id: u64) -> Result<HealthInfo, FirebreakError> {
+        let info = Self::load_position(&env, loan_id)?;
+        let cfg = Self::load_asset(&env, &info.asset)?;
+        let (price, decimals, timestamp, is_stale) = Self::resolve_price(&env, &cfg, false)?;
+        let collateral_usd = Self::value_in_usd(info.recorded_collateral, price, decimals)?;
+        let max_debt = collateral_usd
+            .checked_mul(cfg.ltv_bps as i128)
+            .ok_or(FirebreakError::ArithmeticOverflow)?
+            / (MAX_BPS as i128);
+        let liq_threshold = collateral_usd
+            .checked_mul(cfg.liquidation_ltv_bps as i128)
+            .ok_or(FirebreakError::ArithmeticOverflow)?
+            / (MAX_BPS as i128);
+        let healthy = info.status != PodStatus::Quarantined && !is_stale && info.debt <= liq_threshold;
+        Ok(HealthInfo {
+            collateral_usd,
+            max_debt,
+            debt: info.debt,
+            oracle_price: price,
+            oracle_decimals: decimals,
+            oracle_timestamp: timestamp,
+            is_stale,
+            healthy,
+        })
+    }
+
     pub fn asset_config(env: Env, asset: Address) -> Result<AssetConfig, FirebreakError> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Asset(asset))
-            .ok_or(FirebreakError::AssetNotRegistered)
+        Self::load_asset(&env, &asset)
     }
 
     pub fn pool_cash_balance(env: Env) -> Result<i128, FirebreakError> {
@@ -582,8 +691,6 @@ impl FirebreakCoordinator {
             .ok_or(FirebreakError::NotInitialized)
     }
 
-    /// Return `(coordinator_address, loan_id)` so clients can derive the CAP-84 `W...` address
-    /// deterministically via `StrKey.encodeMuxedContract` / `deriveRepaymentAddress`.
     pub fn repayment_route(env: Env, loan_id: u64) -> Result<(Address, u64), FirebreakError> {
         let _ = Self::load_position(&env, loan_id)?;
         Ok((env.current_contract_address(), loan_id))
@@ -591,18 +698,24 @@ impl FirebreakCoordinator {
 
     // --- Internal helpers ---
 
-    /// Inspects both live SAC authorization and live pod balance.
-    /// - `PendingApproval`: stays `PendingApproval` when unauthorized (so early deposits return `#5`),
-    ///   upgrades to `Active` once issuer authorizes the pod.
-    /// - `Active`: flips to sticky `Quarantined` and emits `PodFrozen` if issuer freezes the pod.
-    /// - Any state: if `live_bal < recorded_collateral`, attributes 100% of shortfall to this loan,
-    ///   flips to sticky `Quarantined`, and emits `ClawbackAttributed`.
+    /// Dual-rail compliance reconciliation (`AssetKind::Sac` and `AssetKind::OzRwa`).
     fn reconcile_inner(env: &Env, info: &mut PositionInfo) -> (i128, bool) {
         let mut changed = false;
         let mut delta: i128 = 0;
 
-        let is_auth = token::StellarAssetClient::new(env, &info.asset).authorized(&info.pod);
-        if info.status == PodStatus::Active && !is_auth {
+        let kind = env
+            .storage()
+            .persistent()
+            .get::<_, AssetConfig>(&DataKey::Asset(info.asset.clone()))
+            .map(|c| c.asset_kind)
+            .unwrap_or(AssetKind::Sac);
+
+        let is_compliant = match kind {
+            AssetKind::Sac => token::StellarAssetClient::new(env, &info.asset).authorized(&info.pod),
+            AssetKind::OzRwa => Self::check_oz_rwa_compliant(env, &info.asset, &info.pod),
+        };
+
+        if info.status == PodStatus::Active && !is_compliant {
             info.status = PodStatus::Quarantined;
             changed = true;
             PodFrozen {
@@ -612,7 +725,7 @@ impl FirebreakCoordinator {
                 pod: info.pod.clone(),
             }
             .publish(env);
-        } else if info.status == PodStatus::PendingApproval && is_auth {
+        } else if info.status == PodStatus::PendingApproval && is_compliant {
             info.status = PodStatus::Active;
             changed = true;
         }
@@ -638,6 +751,139 @@ impl FirebreakCoordinator {
         (delta, changed)
     }
 
+    fn check_oz_rwa_compliant(env: &Env, asset: &Address, pod: &Address) -> bool {
+        let frozen: bool = env.invoke_contract(
+            asset,
+            &Symbol::new(env, "is_frozen"),
+            (pod.clone(),).into_val(env),
+        );
+        if frozen {
+            return false;
+        }
+
+        let frozen_tokens: i128 = env.invoke_contract(
+            asset,
+            &Symbol::new(env, "get_frozen_tokens"),
+            (pod.clone(),).into_val(env),
+        );
+        if frozen_tokens > 0 {
+            return false;
+        }
+
+        let verifier: Address = env.invoke_contract(
+            asset,
+            &Symbol::new(env, "identity_verifier"),
+            ().into_val(env),
+        );
+        let verify_res = env.try_invoke_contract::<Val, soroban_sdk::Error>(
+            &verifier,
+            &Symbol::new(env, "verify_identity"),
+            (pod.clone(),).into_val(env),
+        );
+        matches!(verify_res, Ok(Ok(_)))
+    }
+
+    fn resolve_price(
+        env: &Env,
+        cfg: &AssetConfig,
+        require_fresh: bool,
+    ) -> Result<(i128, u32, u64, bool), FirebreakError> {
+        match &cfg.price_source {
+            PriceSource::FixedPar => Ok((PAR_PRICE, PAR_DECIMALS, env.ledger().timestamp(), false)),
+            PriceSource::Sep40(sc) => {
+                let query = Sep40Asset::Other(sc.quote_symbol.clone());
+                let raw_quote = env.try_invoke_contract::<Option<Sep40PriceData>, soroban_sdk::Error>(
+                    &sc.oracle,
+                    &Symbol::new(env, "lastprice"),
+                    (query,).into_val(env),
+                );
+                let quote_opt = match raw_quote {
+                    Ok(Ok(opt)) => opt,
+                    _ => {
+                        if require_fresh {
+                            return Err(FirebreakError::InvalidOraclePrice);
+                        }
+                        return Ok(Self::fallback_price(env, &cfg.asset));
+                    }
+                };
+                let quote = match quote_opt {
+                    Some(q) if q.price > 0 => q,
+                    _ => {
+                        if require_fresh {
+                            return Err(FirebreakError::InvalidOraclePrice);
+                        }
+                        return Ok(Self::fallback_price(env, &cfg.asset));
+                    }
+                };
+                let decimals: u32 = match env.try_invoke_contract::<u32, soroban_sdk::Error>(
+                    &sc.oracle,
+                    &Symbol::new(env, "decimals"),
+                    ().into_val(env),
+                ) {
+                    Ok(Ok(d)) => d,
+                    _ => {
+                        if require_fresh {
+                            return Err(FirebreakError::InvalidOraclePrice);
+                        }
+                        return Ok(Self::fallback_price(env, &cfg.asset));
+                    }
+                };
+
+                let now = env.ledger().timestamp();
+                let is_stale = now.saturating_sub(quote.timestamp) > sc.max_age_secs;
+                if is_stale && require_fresh {
+                    return Err(FirebreakError::StaleOraclePrice);
+                }
+
+                if !is_stale {
+                    env.storage().persistent().set(
+                        &DataKey::LastPrice(cfg.asset.clone()),
+                        &CachedPrice {
+                            price: quote.price,
+                            decimals,
+                            timestamp: quote.timestamp,
+                        },
+                    );
+                }
+                Ok((quote.price, decimals, quote.timestamp, is_stale))
+            }
+        }
+    }
+
+    fn fallback_price(env: &Env, asset: &Address) -> (i128, u32, u64, bool) {
+        if let Some(cached) = env
+            .storage()
+            .persistent()
+            .get::<_, CachedPrice>(&DataKey::LastPrice(asset.clone()))
+        {
+            return (cached.price, cached.decimals, cached.timestamp, true);
+        }
+        (PAR_PRICE, PAR_DECIMALS, env.ledger().timestamp(), true)
+    }
+
+    fn value_in_usd(amount: i128, price: i128, decimals: u32) -> Result<i128, FirebreakError> {
+        let denom = 10_i128
+            .checked_pow(decimals)
+            .ok_or(FirebreakError::ArithmeticOverflow)?;
+        let num = amount
+            .checked_mul(price)
+            .ok_or(FirebreakError::ArithmeticOverflow)?;
+        Ok(num / denom)
+    }
+
+    fn add_deficit(env: &Env, deficit: i128) {
+        if deficit > 0 {
+            let current_deficit: i128 = env
+                .storage()
+                .instance()
+                .get(&DataKey::FirstLossDeficit)
+                .unwrap_or(0);
+            env.storage()
+                .instance()
+                .set(&DataKey::FirstLossDeficit, &(current_deficit + deficit));
+        }
+    }
+
     fn require_admin(env: &Env) -> Result<(), FirebreakError> {
         let admin: Address = env
             .storage()
@@ -646,6 +892,26 @@ impl FirebreakCoordinator {
             .ok_or(FirebreakError::NotInitialized)?;
         admin.require_auth();
         Ok(())
+    }
+
+    fn require_liquidator(env: &Env, liquidator: &Address) -> Result<(), FirebreakError> {
+        liquidator.require_auth();
+        let is_liq: bool = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Liquidator(liquidator.clone()))
+            .unwrap_or(false);
+        if !is_liq {
+            return Err(FirebreakError::Unauthorized);
+        }
+        Ok(())
+    }
+
+    fn load_asset(env: &Env, asset: &Address) -> Result<AssetConfig, FirebreakError> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Asset(asset.clone()))
+            .ok_or(FirebreakError::AssetNotRegistered)
     }
 
     fn load_position(env: &Env, loan_id: u64) -> Result<PositionInfo, FirebreakError> {

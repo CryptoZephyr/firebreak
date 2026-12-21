@@ -16,6 +16,7 @@ const TS_SNIPPET = `import { FirebreakClient, checkWalletNetworkCompatibility } 
 
 const client = FirebreakClient.testnet('${manifest.contracts.coordinator}');
 const pos = await client.getPosition(1);
+const health = await client.getHealth(4); // Reflector SEP-40 XAU/USD
 const repayW = client.repaymentAddress(1);
 const mm = checkWalletNetworkCompatibility('metamask', 'testnet');`;
 
@@ -36,10 +37,10 @@ export function SdkView() {
     <section className="view-stack" aria-label="SDK quickstart and deployment">
       <div className="page-head">
         <div>
-          <p className="kicker">Published packages · MIT License</p>
+          <p className="kicker">Published packages v0.2.0 · MIT License</p>
           <h1 className="page-title">Drop Firebreak into any Soroban vault.</h1>
           <p className="page-lead">
-            Both packages are live on public registries. Integrate regulated SAC isolation in five Rust calls or inspect positions from TypeScript.
+            Supports both classic regulated SACs and OpenZeppelin ERC-3643 RWA tokens with live SEP-40 Reflector oracle pricing.
           </p>
         </div>
       </div>
@@ -76,7 +77,7 @@ export function SdkView() {
               <tr>
                 <th>Component</th>
                 <th>Contract / Wasm ID</th>
-                <th className="num">Size / Fee</th>
+                <th className="num">Rail / Size / Fee</th>
               </tr>
             </thead>
             <tbody>
@@ -91,14 +92,24 @@ export function SdkView() {
                 <td className="num">{manifest.contracts.pooledVaultBytes.toLocaleString()} B</td>
               </tr>
               <tr>
-                <td>tTBILL SAC (50% LTV)</td>
+                <td>tTBILL SAC (50% / 75% LTV)</td>
                 <td className="mono">{manifest.assets.tTBILL.contractId}</td>
-                <td className="num">Testnet SAC</td>
+                <td className="num">Sac · FixedPar</td>
               </tr>
               <tr>
-                <td>tEUR SAC (50% LTV)</td>
+                <td>tEUR SAC (50% / 75% LTV)</td>
                 <td className="mono">{manifest.assets.tEUR.contractId}</td>
-                <td className="num">Testnet SAC</td>
+                <td className="num">Sac · SEP-40 EUR</td>
+              </tr>
+              <tr>
+                <td>rwaXAU (OZ ERC-3643)</td>
+                <td className="mono">{(manifest.contracts as Record<string, unknown>).ozRwa ? String((manifest.contracts as Record<string, unknown>).ozRwa) : 'Pending deploy'}</td>
+                <td className="num">OzRwa · SEP-40 XAU</td>
+              </tr>
+              <tr>
+                <td>Reflector Fiat FX Oracle</td>
+                <td className="mono">CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W</td>
+                <td className="num">SEP-40 · 14 dec</td>
               </tr>
               <tr>
                 <td>tUSDC SAC (cash pool)</td>

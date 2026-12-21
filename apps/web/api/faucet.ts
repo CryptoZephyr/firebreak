@@ -23,10 +23,13 @@ interface Manifest {
   assets: {
     tTBILL: { contractId: string; issuer: string };
     tEUR: { contractId: string; issuer: string };
+    rwaXAU?: { contractId: string; verifier?: string; issuer: string };
     tUSDC: { contractId: string; issuer: string };
   };
   contracts: {
     coordinator: string;
+    ozRwa?: string;
+    ozVerifier?: string;
   };
 }
 
@@ -139,17 +142,54 @@ export default async function handler(req: any, res: any) {
 
     if (action === 'mint') {
       const address = String(body.address ?? '').trim();
-      const assetCode = String(body.asset ?? '').trim() as 'tTBILL' | 'tEUR' | 'tUSDC';
+      const assetCode = String(body.asset ?? '').trim() as 'tTBILL' | 'tEUR' | 'tUSDC' | 'rwaXAU';
       const rawAmount = Number(body.amount ?? DEFAULT_MINT);
 
       if (!/^G[A-Z2-7]{55}$/.test(address)) {
         return res.status(400).json({ error: 'Provide a valid Stellar G... public address.' });
       }
-      if (assetCode !== 'tTBILL' && assetCode !== 'tEUR' && assetCode !== 'tUSDC') {
-        return res.status(400).json({ error: 'Asset must be tTBILL, tEUR, or tUSDC.' });
+      if (
+        assetCode !== 'tTBILL' &&
+        assetCode !== 'tEUR' &&
+        assetCode !== 'tUSDC' &&
+        assetCode !== 'rwaXAU'
+      ) {
+        return res.status(400).json({ error: 'Asset must be tTBILL, tEUR, rwaXAU, or tUSDC.' });
       }
       if (!Number.isFinite(rawAmount) || rawAmount <= 0 || rawAmount > MAX_MINT) {
         return res.status(400).json({ error: `Amount must be between 1 and ${MAX_MINT}.` });
+      }
+
+      if (assetCode === 'rwaXAU') {
+        const issuerSecret = process.env.FIREBREAK_TESTNET_ISSUER_SECRET;
+        const rwaId = manifest.assets.rwaXAU?.contractId ?? manifest.contracts.ozRwa;
+        const verifierId = manifest.assets.rwaXAU?.verifier ?? manifest.contracts.ozVerifier;
+        if (!issuerSecret || !rwaId || !verifierId) {
+          return res.status(503).json({ error: 'rwaXAU faucet is not configured on this deployment.' });
+        }
+        const issuer = Keypair.fromSecret(issuerSecret);
+        const verifier = new Contract(verifierId);
+        const rwa = new Contract(rwaId);
+        await invokeContract(
+          issuer,
+          verifier.call(
+            'set_verified',
+            new Address(address).toScVal(),
+            nativeToScVal(true, { type: 'bool' }),
+            new Address(issuer.publicKey()).toScVal(),
+          ),
+        );
+        const amountStroops = BigInt(Math.round(rawAmount * 10_000_000));
+        const txHash = await invokeContract(
+          issuer,
+          rwa.call(
+            'mint',
+            new Address(address).toScVal(),
+            nativeToScVal(amountStroops, { type: 'i128' }),
+            new Address(issuer.publicKey()).toScVal(),
+          ),
+        );
+        return res.status(200).json({ ok: true, action: 'mint', asset: 'rwaXAU', amount: rawAmount, txHash });
       }
 
       const amountStr = rawAmount.toFixed(7);
@@ -193,7 +233,7 @@ export default async function handler(req: any, res: any) {
     if (action === 'authorize_pod') {
       const loanId = String(body.loanId ?? '').trim();
       const podAddress = String(body.podAddress ?? '').trim();
-      const assetCode = String(body.asset ?? 'tTBILL').trim() as 'tTBILL' | 'tEUR';
+      const assetCode = String(body.asset ?? 'tTBILL').trim() as 'tTBILL' | 'tEUR' | 'rwaXAU';
 
       if (!/^\d+$/.test(loanId)) {
         return res.status(400).json({ error: 'Provide a numeric loanId.' });
@@ -201,8 +241,8 @@ export default async function handler(req: any, res: any) {
       if (!/^C[A-Z2-7]{55}$/.test(podAddress)) {
         return res.status(400).json({ error: 'Provide a valid C... pod contract address.' });
       }
-      if (assetCode !== 'tTBILL' && assetCode !== 'tEUR') {
-        return res.status(400).json({ error: 'Asset must be tTBILL or tEUR.' });
+      if (assetCode !== 'tTBILL' && assetCode !== 'tEUR' && assetCode !== 'rwaXAU') {
+        return res.status(400).json({ error: 'Asset must be tTBILL, tEUR, or rwaXAU.' });
       }
 
       const issuerSecret = process.env.FIREBREAK_TESTNET_ISSUER_SECRET;
@@ -213,13 +253,32 @@ export default async function handler(req: any, res: any) {
 
       const issuer = Keypair.fromSecret(issuerSecret);
       const admin = Keypair.fromSecret(adminSecret);
-      const sac = new Contract(manifest.assets[assetCode].contractId);
       const coord = new Contract(manifest.contracts.coordinator);
 
-      const sacTxHash = await invokeContract(
-        issuer,
-        sac.call('set_authorized', new Address(podAddress).toScVal(), nativeToScVal(true, { type: 'bool' })),
-      );
+      let sacTxHash = '';
+      if (assetCode === 'rwaXAU') {
+        const verifierId = manifest.assets.rwaXAU?.verifier ?? manifest.contracts.ozVerifier;
+        if (!verifierId) {
+          return res.status(503).json({ error: 'OZ IdentityVerifier is not configured on this deployment.' });
+        }
+        const verifier = new Contract(verifierId);
+        sacTxHash = await invokeContract(
+          issuer,
+          verifier.call(
+            'set_verified',
+            new Address(podAddress).toScVal(),
+            nativeToScVal(true, { type: 'bool' }),
+            new Address(issuer.publicKey()).toScVal(),
+          ),
+        );
+      } else {
+        const sac = new Contract(manifest.assets[assetCode].contractId);
+        sacTxHash = await invokeContract(
+          issuer,
+          sac.call('set_authorized', new Address(podAddress).toScVal(), nativeToScVal(true, { type: 'bool' })),
+        );
+      }
+
       const authTxHash = await invokeContract(
         admin,
         coord.call('authorize_pod', nativeToScVal(BigInt(loanId), { type: 'u64' })),

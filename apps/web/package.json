@@ -16,7 +16,7 @@
     "@stellar/stellar-sdk": "^17.4.0",
     "@stellar/varial-sdk": "^7.0.0",
     "buffer": "^6.0.3",
-    "firebreak-client": "0.1.0",
+    "firebreak-client": "0.2.0",
     "framer-motion": "^12.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

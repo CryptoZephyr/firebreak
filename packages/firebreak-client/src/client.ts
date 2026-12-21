@@ -11,10 +11,13 @@ import {
 } from '@stellar/stellar-sdk';
 import { deriveRepaymentAddress } from './muxed.js';
 import {
+  decodeAssetKind,
   decodePodStatus,
   type AssetConfig,
   type FirebreakClientConfig,
+  type HealthInfo,
   type PositionInfo,
+  type PriceSource,
 } from './types.js';
 
 export const DEFAULT_TESTNET_RPC = 'https://soroban-testnet.stellar.org';
@@ -97,11 +100,45 @@ export class FirebreakClient {
     const raw = await this.simulateView<Record<string, unknown>>(
       this.coordinator.call('asset_config', new Address(assetId).toScVal()),
     );
+    let priceSource: PriceSource = { kind: 'FixedPar' };
+    const ps = raw.price_source;
+    if (Array.isArray(ps) && ps[0] === 'Sep40' && ps[1] && typeof ps[1] === 'object') {
+      const cfg = ps[1] as Record<string, unknown>;
+      priceSource = {
+        kind: 'Sep40',
+        config: {
+          oracle: String(cfg.oracle),
+          quoteSymbol: String(cfg.quote_symbol),
+          maxAgeSecs: BigInt(cfg.max_age_secs as bigint | number | string),
+        },
+      };
+    }
     return {
       asset: String(raw.asset),
       symbol: String(raw.symbol),
       ltvBps: Number(raw.ltv_bps),
+      liquidationLtvBps: Number(raw.liquidation_ltv_bps ?? 7500),
+      assetKind: raw.asset_kind !== undefined
+        ? decodeAssetKind(raw.asset_kind as number | string | bigint)
+        : 'Sac',
+      priceSource,
       active: Boolean(raw.active),
+    };
+  }
+
+  async getHealth(loanId: bigint | number | string): Promise<HealthInfo> {
+    const raw = await this.simulateView<Record<string, unknown>>(
+      this.coordinator.call('health', nativeToScVal(BigInt(loanId), { type: 'u64' })),
+    );
+    return {
+      collateralUsd: BigInt(raw.collateral_usd as bigint | number | string),
+      maxDebt: BigInt(raw.max_debt as bigint | number | string),
+      debt: BigInt(raw.debt as bigint | number | string),
+      oraclePrice: BigInt(raw.oracle_price as bigint | number | string),
+      oracleDecimals: Number(raw.oracle_decimals),
+      oracleTimestamp: BigInt(raw.oracle_timestamp as bigint | number | string),
+      isStale: Boolean(raw.is_stale),
+      healthy: Boolean(raw.healthy),
     };
   }
 
@@ -224,6 +261,17 @@ export class FirebreakClient {
   buildSweepQuarantinedOp(liquidator: string, loanId: bigint | number | string): xdr.Operation {
     return this.coordinator.call(
       'sweep_quarantined',
+      new Address(liquidator).toScVal(),
+      nativeToScVal(BigInt(loanId), { type: 'u64' }),
+    );
+  }
+
+  buildLiquidateUndercollateralizedOp(
+    liquidator: string,
+    loanId: bigint | number | string,
+  ): xdr.Operation {
+    return this.coordinator.call(
+      'liquidate_undercollateralized',
       new Address(liquidator).toScVal(),
       nativeToScVal(BigInt(loanId), { type: 'u64' }),
     );

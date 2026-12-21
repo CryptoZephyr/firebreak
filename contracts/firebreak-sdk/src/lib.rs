@@ -12,8 +12,52 @@ pub enum PodStatus {
     PendingApproval = 0,
     /// Authorized by issuer/admin and operating normally.
     Active = 1,
-    /// Reconcile detected a balance drop (clawback/confiscation); new deposits and borrows locked.
+    /// Reconcile detected a compliance event (freeze, partial freeze, KYC revocation, clawback, or forced transfer).
     Quarantined = 2,
+}
+
+/// Regulated asset compliance rail.
+/// - `Sac`: classic regulated Stellar Asset Contract (`authorized()` + `clawback()`).
+/// - `OzRwa`: OpenZeppelin ERC-3643 / T-REX RWA token (`is_frozen`, `get_frozen_tokens`, `verify_identity`, `forced_transfer`).
+#[contracttype]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum AssetKind {
+    Sac = 0,
+    OzRwa = 1,
+}
+
+/// SEP-40 asset identifier matching Reflector (Testnet) and RedStone (Mainnet).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Sep40Asset {
+    Stellar(Address),
+    Other(Symbol),
+}
+
+/// SEP-40 price quote returned by `lastprice(asset)`.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sep40PriceData {
+    pub price: i128,
+    pub timestamp: u64,
+}
+
+/// Configuration for a SEP-40 oracle feed.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sep40Config {
+    pub oracle: Address,
+    pub quote_symbol: Symbol,
+    pub max_age_secs: u64,
+}
+
+/// Pricing rail for a registered collateral asset.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PriceSource {
+    FixedPar,
+    Sep40(Sep40Config),
 }
 
 #[contracterror]
@@ -34,6 +78,10 @@ pub enum FirebreakError {
     PodNotQuarantined = 12,
     InvalidLtv = 13,
     InvalidNonce = 14,
+    StaleOraclePrice = 15,
+    InvalidOraclePrice = 16,
+    PositionHealthy = 17,
+    ArithmeticOverflow = 18,
 }
 
 #[contracttype]
@@ -41,8 +89,12 @@ pub enum FirebreakError {
 pub struct AssetConfig {
     pub asset: Address,
     pub symbol: Symbol,
-    /// Maximum loan-to-value in basis points (e.g. 7000 = 70%).
+    /// Maximum borrow loan-to-value in basis points (e.g. 5000 = 50%).
     pub ltv_bps: u32,
+    /// Price-drop liquidation threshold in basis points (e.g. 7500 = 75%).
+    pub liquidation_ltv_bps: u32,
+    pub asset_kind: AssetKind,
+    pub price_source: PriceSource,
     pub active: bool,
 }
 
@@ -57,6 +109,19 @@ pub struct PositionInfo {
     pub recorded_collateral: i128,
     pub clawed_back: i128,
     pub debt: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HealthInfo {
+    pub collateral_usd: i128,
+    pub max_debt: i128,
+    pub debt: i128,
+    pub oracle_price: i128,
+    pub oracle_decimals: u32,
+    pub oracle_timestamp: u64,
+    pub is_stale: bool,
+    pub healthy: bool,
 }
 
 /// Minimal 5-call client wrapper for Soroban DeFi protocols integrating Firebreak custody pods.
@@ -86,7 +151,7 @@ impl<'a> FirebreakClient<'a> {
         )
     }
 
-    /// 2. Deposit regulated SAC collateral into the borrower's segregated pod.
+    /// 2. Deposit regulated collateral into the borrower's segregated pod.
     pub fn deposit_to_pod(&self, owner: &Address, loan_id: u64, amount: i128) {
         self.env.invoke_contract::<()>(
             &self.coordinator,
@@ -95,7 +160,7 @@ impl<'a> FirebreakClient<'a> {
         );
     }
 
-    /// 3. Reconcile recorded collateral against live on-chain pod balance.
+    /// 3. Reconcile recorded collateral against live on-chain pod balance and compliance state.
     /// Returns `(clawed_back_delta, updated_status)`.
     pub fn reconcile(&self, loan_id: u64) -> (i128, PodStatus) {
         self.env.invoke_contract(
@@ -114,7 +179,7 @@ impl<'a> FirebreakClient<'a> {
         );
     }
 
-    /// 5. Check whether a pod is currently quarantined after a clawback/balance shortfall.
+    /// 5. Check whether a pod is currently quarantined after a compliance event.
     pub fn is_quarantined(&self, loan_id: u64) -> bool {
         let info: PositionInfo = self.env.invoke_contract(
             &self.coordinator,

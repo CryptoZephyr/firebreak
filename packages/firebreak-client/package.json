@@ -1,6 +1,6 @@
 {
   "name": "firebreak-client",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "TypeScript SDK for Firebreak segregated RWA custody pods on Stellar Protocol 28 & 30",
   "license": "MIT",
   "type": "module",
