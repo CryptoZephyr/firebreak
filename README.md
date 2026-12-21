@@ -61,11 +61,13 @@ flowchart LR
 
 ## Screenshots
 
-Captured from Deployment #3 (v2 visual captures pending refresh):
+| Landing (360x780 mobile) | My Pod (360x780 mobile) |
+| --- | --- |
+| ![Firebreak landing mobile](docs/screenshots/landing-mobile.png) | ![Firebreak My Pod mobile](docs/screenshots/mypod-mobile.png) |
 
-| Landing (360x780 mobile) | My Pod (360x780 mobile) | SDK & Deployment (1280x720 desktop) |
-| --- | --- | --- |
-| ![Firebreak landing mobile](docs/screenshots/landing-mobile.png) | ![Firebreak My Pod mobile](docs/screenshots/mypod-mobile.png) | ![Firebreak SDK desktop](docs/screenshots/sdk-desktop.png) |
+| Attack Lab rwaXAU (1280x720 desktop) | SDK & Deployment (1280x720 desktop) |
+| --- | --- |
+| ![Firebreak Attack Lab rwaXAU desktop](docs/screenshots/attack-lab-desktop.png) | ![Firebreak SDK desktop](docs/screenshots/sdk-desktop.png) |
 
 ## Packages and Contracts
 

@@ -6,7 +6,6 @@ import {
   Networks,
   Operation,
   TransactionBuilder,
-  nativeToScVal,
   rpc,
   scValToNative,
   xdr,

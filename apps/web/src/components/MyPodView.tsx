@@ -26,6 +26,7 @@ import { StatusChip } from './StatusChip';
 const SCALE = 10_000_000n;
 const EXPLORER_TX = 'https://stellar.expert/explorer/testnet/tx/';
 const formatUnits = (v: bigint) => (Number(v) / Number(SCALE)).toFixed(7);
+const shortAddr = (addr: string, head = 8) => `${addr.slice(0, head)}...${addr.slice(-4)}`;
 
 function parseUnits(raw: string): bigint {
   const trimmed = raw.trim();
@@ -595,7 +596,7 @@ export function MyPodView({
                     className="copy-inline copy-dark"
                     onClick={() => copyText(manifest.assets.rwaXAU.contractId, 'rwa-token')}
                   >
-                    <span>{copiedKey === 'rwa-token' ? 'Copied' : `${manifest.assets.rwaXAU.contractId.slice(0, 8)}...${manifest.assets.rwaXAU.contractId.slice(-6)}`}</span>
+                    <span>{copiedKey === 'rwa-token' ? 'Copied' : shortAddr(manifest.assets.rwaXAU.contractId)}</span>
                     <CopyIcon size={13} />
                   </button>
                 </div>
@@ -606,7 +607,7 @@ export function MyPodView({
                     className="copy-inline copy-dark"
                     onClick={() => copyText(manifest.assets.rwaXAU.verifier, 'rwa-verifier')}
                   >
-                    <span>{copiedKey === 'rwa-verifier' ? 'Copied' : `${manifest.assets.rwaXAU.verifier.slice(0, 8)}...${manifest.assets.rwaXAU.verifier.slice(-6)}`}</span>
+                    <span>{copiedKey === 'rwa-verifier' ? 'Copied' : shortAddr(manifest.assets.rwaXAU.verifier)}</span>
                     <CopyIcon size={13} />
                   </button>
                 </div>
@@ -648,7 +649,7 @@ export function MyPodView({
                     className="copy-inline copy-dark"
                     onClick={() => copyText(manifest.assets[selectedAsset].issuer, 'issuer')}
                   >
-                    <span>{copiedKey === 'issuer' ? 'Copied' : `${manifest.assets[selectedAsset].issuer.slice(0, 8)}...${manifest.assets[selectedAsset].issuer.slice(-6)}`}</span>
+                    <span>{copiedKey === 'issuer' ? 'Copied' : shortAddr(manifest.assets[selectedAsset].issuer)}</span>
                     <CopyIcon size={13} />
                   </button>
                 </div>
@@ -699,7 +700,7 @@ export function MyPodView({
                       className="copy-inline copy-dark"
                       onClick={() => copyText(wallet.address, 'recv')}
                     >
-                      <span>{copiedKey === 'recv' ? 'Copied' : `${wallet.address.slice(0, 8)}...${wallet.address.slice(-6)}`}</span>
+                      <span>{copiedKey === 'recv' ? 'Copied' : shortAddr(wallet.address)}</span>
                       <CopyIcon size={13} />
                     </button>
                   ) : (
@@ -976,13 +977,13 @@ export function MyPodView({
                     style={{ fontSize: 12 }}
                     onClick={() => copyText(pos.pod, 'pod')}
                   >
-                    <span>{copiedKey === 'pod' ? 'Copied' : `${pos.pod.slice(0, 8)}...${pos.pod.slice(-6)}`}</span>
+                    <span>{copiedKey === 'pod' ? 'Copied' : shortAddr(pos.pod)}</span>
                     <CopyIcon size={12} />
                   </button>
                 </div>
                 <div className="row-kv">
                   <span>Owner wallet</span>
-                  <span className="mono" style={{ fontSize: 12 }}>{pos.owner.slice(0, 8)}...{pos.owner.slice(-6)}</span>
+                  <span className="mono" style={{ fontSize: 12 }}>{shortAddr(pos.owner)}</span>
                 </div>
                 <div className="row-kv">
                   <span>Recorded collateral</span>
@@ -1036,7 +1037,7 @@ export function MyPodView({
                     style={{ fontSize: 12 }}
                     onClick={() => copyText(client.repaymentAddress(pos.loanId), 'waddr')}
                   >
-                    <span>{copiedKey === 'waddr' ? 'Copied' : `${client.repaymentAddress(pos.loanId).slice(0, 10)}...${client.repaymentAddress(pos.loanId).slice(-6)}`}</span>
+                    <span>{copiedKey === 'waddr' ? 'Copied' : shortAddr(client.repaymentAddress(pos.loanId), 10)}</span>
                     <CopyIcon size={12} />
                   </button>
                 </div>
