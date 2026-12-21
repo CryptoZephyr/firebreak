@@ -154,7 +154,7 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `659,810`, owner `
 - **Faucet trust boundary:** `apps/web/api/faucet.ts` holds Testnet-only issuer and admin secrets in encrypted Vercel environment variables so browser users can mint demo tokens (`tTBILL`, `tEUR`, `rwaXAU` with auto-KYC, `tUSDC`), authorize pods, and register custom Testnet SACs (`50%` LTV, `75%` liquidation LTV, `AssetKind::Sac`, `PriceSource::FixedPar`).
 - **Not private:** Pod balances, owners, and `W...` repayment IDs are public on-chain.
 - **Wallet support:** Browser signing uses Varial on Stellar Testnet. MetaMask Stellar is Pubnet-only today (`connect-stellar#19`).
-- **First-loss deficit accounting:** Uncovered debt from quarantined or price-liquidated pods books into `FirstLossDeficit` rather than socializing across healthy borrowers. A production market needs a funded insurance tranche or backstop auction.
+- **First-loss deficit accounting:** Uncovered debt from quarantined or price-liquidated pods books into `FirstLossDeficit` rather than socializing across healthy borrowers. As the [deficit paragraph](#concrete-example) above explains, that loss is issuer risk the lender prices in. A production lender would price it with a funded first-loss tranche or a backstop auction, and neither is built here.
 
 ## Not Built (Scope Discipline)
 
