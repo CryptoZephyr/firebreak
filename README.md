@@ -9,7 +9,7 @@ Dedicated Soroban collateral pods and SDK for regulated Stellar RWAs, isolating 
 
 ## Problem
 
-RedStone's October 16, 2026 scan found 97.8% of the $1.16B in classic Stellar RWAs carry clawback flags (`AUTH_CLAWBACK_ENABLED`), alongside `$5B+` in tokenized RWAs on Stellar in 2026. OpenZeppelin's Soroban token docs explicitly warn that over a pooled Stellar Asset Contract (SAC) balance, one issuer freeze or clawback hits every holder sharing that contract address at once.
+[RedStone's October 16, 2026 data](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) shows 97.8% of the $1.16B in RWAs issued as classic Stellar assets carry clawback flags (`AUTH_CLAWBACK_ENABLED`), alongside `$5B+` in tokenized RWAs on Stellar in 2026. OpenZeppelin's Soroban token docs explicitly warn that over a pooled Stellar Asset Contract (SAC) balance, one issuer freeze or clawback hits every holder sharing that contract address at once.
 
 In DeFi lending, pooling multiple borrowers' regulated collateral in one vault creates two compounding failures: a single compliance flag bricks withdrawals for healthy borrowers (`Error #11`), and a silent `clawback` or ERC-3643 `forced_transfer` drains the shared bucket with no native on-chain borrower attribution.
 
@@ -26,6 +26,8 @@ Two borrowers each deposit `500.00 tTBILL` and draw `tUSDC` against it. An issue
 - **Pooled vault control (`CCQSHP3B...KKXE`):** Borrower 1's withdrawals fail while the vault is frozen (`Error #11`). After the clawback, the shared bucket drops from `1,000` to `600`, so Borrower 1 recovers only `300.00 tTBILL` instead of `500.00` (a 40% socialized loss).
 - **Firebreak (`CAGI2EVQ...6PR2`):** Borrower 2's pod (`Pod #2`) flips to `Quarantined`, attributes the `400.00` shortfall strictly to `Pod #2`, sweeps the remaining `100.00`, and records a transparent `150.00 tUSDC` `FirstLossDeficit`. Borrower 1 withdraws all `500.00 tTBILL` intact from `Pod #1`.
 
+**Who covers the `150.00` deficit?** No custody design can stop an issuer from seizing collateral, so that loss is issuer risk the lender prices in, the same way a TradFi repo lender carries the risk of a regulator seizing collateral. Firebreak's job is to keep the loss on Borrower 2's loan alone. It attributes the shortfall on-chain with a `ClawbackAttributed` event (loan ID, owner, pod, amount), books the uncovered debt to `FirstLossDeficit` under that loan, and never spills it onto Borrower 1.
+
 The same isolation applies to OpenZeppelin ERC-3643 tokens (`rwaXAU`). Freezing and running `forced_transfer` on `1.00 rwaXAU` in `Pod #5` quarantines only `Pod #5` while `Pod #4` (`2.00 rwaXAU`) stays `Active`.
 
 ## Five Stellar ecosystem primitives
@@ -33,7 +35,7 @@ The same isolation applies to OpenZeppelin ERC-3643 tokens (`rwaXAU`). Freezing 
 Firebreak combines five primitives across one `2,491B` custody pod Wasm:
 
 - **CAP-85 `ExternalRef` pods:** Each borrower gets a dedicated pod contract instance referencing one shared `2,491B` Wasm implementation, with 1-tx atomic fleet upgrades and an optional owner-only `pin_to_wasm` opt-out.
-- **CAP-87 `ml_dsa_44_verify`:** Fleet upgrades require both admin auth and a domain-separated, nonce-bound post-quantum ML-DSA-44 co-signature.
+- **CAP-87 `ml_dsa_44_verify`:** Pods isolate the money, but every non-pinned pod still shares the code. A stolen classic admin key could push bad Wasm to the whole fleet in one tx, which is the same contagion, through code instead of through the issuer. So fleet upgrades require both admin auth and a domain-separated, nonce-bound post-quantum ML-DSA-44 co-signature, and owner-only `pin_to_wasm` lets any borrower opt out of the shared upgrade switch entirely.
 - **CAP-84 muxed contract addresses (`W...`):** Unrestricted `tUSDC` cash repayments route into one shared Coordinator cash pool with deterministic per-loan `to_muxed_id` attribution.
 - **Dual-rail `AssetKind` (`Sac` + OpenZeppelin ERC-3643 `OzRwa`):** Protects both classic regulated Stellar Asset Contracts and Soroban-native ERC-3643 security tokens under the same pod contract.
 - **SEP-40 Dynamic Oracle Pricing (`PriceSource`):** Live Reflector Fiat FX quotes on Testnet (`EUR/USD`, `XAU/USD`, 14 decimals) with fail-closed staleness guards on `borrow`/`withdraw`, fail-open `repay_via_muxed`/`reconcile`, and `liquidate_undercollateralized` at 75% liquidation LTV.
