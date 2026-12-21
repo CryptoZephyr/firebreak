@@ -60,6 +60,19 @@ async function sendClassicTx(signer: Keypair, ops: ReturnType<typeof Operation.p
   return horizon.submitTransaction(built);
 }
 
+async function simulateRead(sourcePubkey: string, op: ReturnType<Contract['call']>) {
+  const server = new rpc.Server(RPC_URL);
+  const account = await server.getAccount(sourcePubkey);
+  const rawTx = new TransactionBuilder(account, {
+    fee: '100000',
+    networkPassphrase: NETWORK,
+  })
+    .addOperation(op)
+    .setTimeout(60)
+    .build();
+  return server.simulateTransaction(rawTx);
+}
+
 async function invokeContract(signer: Keypair, op: ReturnType<Contract['call']>) {
   const server = new rpc.Server(RPC_URL);
   const account = await server.getAccount(signer.publicKey());
@@ -223,7 +236,73 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    return res.status(400).json({ error: 'Unknown action. Use "mint" or "authorize_pod".' });
+    if (action === 'register_asset') {
+      const asset = String(body.asset ?? '').trim();
+      const rawSymbol = String(body.symbol ?? '').trim();
+      const symbol = rawSymbol || 'CUSTOM';
+
+      if (!/^C[A-Z2-7]{55}$/.test(asset)) {
+        return res.status(400).json({ error: 'Provide a valid 56-character C... Testnet SAC address.' });
+      }
+      if (!/^[A-Za-z0-9_]{1,12}$/.test(symbol)) {
+        return res.status(400).json({ error: 'Symbol must be 1 to 12 letters, numbers, or underscores.' });
+      }
+
+      const adminSecret = process.env.FIREBREAK_TESTNET_ADMIN_SECRET;
+      if (!adminSecret) {
+        return res.status(503).json({ error: 'Admin secret is not configured on this deployment.' });
+      }
+
+      const admin = Keypair.fromSecret(adminSecret);
+      const coord = new Contract(manifest.contracts.coordinator);
+
+      const existingSim = await simulateRead(
+        admin.publicKey(),
+        coord.call('asset_config', new Address(asset).toScVal()),
+      );
+      if (!rpc.Api.isSimulationError(existingSim)) {
+        return res.status(200).json({
+          ok: true,
+          action: 'register_asset',
+          alreadyRegistered: true,
+          asset,
+          symbol,
+          ltvBps: 5000,
+        });
+      }
+
+      const tokenSim = await simulateRead(
+        admin.publicKey(),
+        new Contract(asset).call('decimals'),
+      );
+      if (rpc.Api.isSimulationError(tokenSim)) {
+        return res.status(400).json({
+          error: 'Address does not respond as a Soroban token or SAC contract on Stellar Testnet.',
+        });
+      }
+
+      const txHash = await invokeContract(
+        admin,
+        coord.call(
+          'register_asset',
+          new Address(asset).toScVal(),
+          nativeToScVal(symbol, { type: 'symbol' }),
+          nativeToScVal(5000, { type: 'u32' }),
+        ),
+      );
+
+      return res.status(200).json({
+        ok: true,
+        action: 'register_asset',
+        alreadyRegistered: false,
+        asset,
+        symbol,
+        ltvBps: 5000,
+        txHash,
+      });
+    }
+
+    return res.status(400).json({ error: 'Unknown action. Use "mint", "authorize_pod", or "register_asset".' });
   } catch (err) {
     return res.status(400).json({ error: parseHorizonError(err) });
   }

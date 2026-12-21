@@ -10,6 +10,7 @@ import {
   checkTestnetAccount,
   faucetAuthorizePod,
   faucetMint,
+  faucetRegisterAsset,
   fundTestnetAccount,
   sendAssetPayment,
   signAndSubmitOp,
@@ -38,6 +39,7 @@ interface MyPodViewProps {
   walletError: string | null;
   connecting: boolean;
   onConnectWallet: () => void;
+  initialLoanId?: string | null;
 }
 
 const PRESET_PODS = [
@@ -51,10 +53,14 @@ export function MyPodView({
   walletError,
   connecting,
   onConnectWallet,
+  initialLoanId,
 }: MyPodViewProps) {
-  const [loanInput, setLoanInput] = useState('1');
+  const [loanInput, setLoanInput] = useState(initialLoanId || '1');
   const [selectedAsset, setSelectedAsset] = useState<'tTBILL' | 'tEUR' | 'custom'>('tTBILL');
   const [customSac, setCustomSac] = useState('');
+  const [customSymbol, setCustomSymbol] = useState('CUSTOM');
+  const [customRegistered, setCustomRegistered] = useState<string | null>(null);
+  const [customNotice, setCustomNotice] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState('100');
 
   const [loading, setLoading] = useState(false);
@@ -127,11 +133,12 @@ export function MyPodView({
     }
   };
 
-  // Auto-load Pod #1 on first visit so the readout is immediately useful.
+  // Auto-load initialLoanId (or Pod #1 by default) so the readout is immediately useful.
   useEffect(() => {
-    void loadPosition('1');
+    const targetId = initialLoanId && /^\d+$/.test(initialLoanId) ? initialLoanId : '1';
+    void loadPosition(targetId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialLoanId]);
 
   const handleFund = async () => {
     if (!wallet) return;
@@ -190,6 +197,36 @@ export function MyPodView({
       const res = await faucetAuthorizePod(pos.loanId.toString(), pos.pod, assetCode);
       setTxNotice({ label: `Authorized Pod #${pos.loanId.toString()}`, hash: res.txHash });
       await loadPosition(pos.loanId.toString());
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRegisterCustomSac = async () => {
+    const asset = customSac.trim();
+    const symbol = customSymbol.trim() || 'CUSTOM';
+    if (!/^C[A-Z2-7]{55}$/.test(asset)) {
+      setActionError('Enter a valid 56-character C... Testnet SAC address.');
+      return;
+    }
+    if (!/^[A-Za-z0-9_]{1,12}$/.test(symbol)) {
+      setActionError('Symbol must be 1 to 12 letters, numbers, or underscores.');
+      return;
+    }
+    setBusyAction('Register Custom SAC');
+    setActionError(null);
+    setCustomNotice(null);
+    try {
+      const res = await faucetRegisterAsset(asset, symbol);
+      setCustomRegistered(res.asset);
+      if (res.alreadyRegistered) {
+        setCustomNotice(`${res.symbol} (${res.asset.slice(0, 8)}...${res.asset.slice(-4)}) is already registered on the Coordinator at 50% LTV.`);
+      } else if (res.txHash) {
+        setTxNotice({ label: `Registered ${res.symbol} (50% LTV)`, hash: res.txHash });
+        setCustomNotice(`${res.symbol} registered on Testnet. Now create a pod in Step 3.`);
+      }
     } catch (e) {
       setActionError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -469,17 +506,43 @@ export function MyPodView({
             </div>
 
             {selectedAsset === 'custom' ? (
-              <div className="field">
+              <div className="field" style={{ display: 'grid', gap: 10 }}>
                 <label htmlFor="custom-sac" className="kicker">Your regulated Testnet SAC address (C...)</label>
                 <input
                   id="custom-sac"
                   className="input"
                   value={customSac}
-                  onChange={(e) => setCustomSac(e.target.value)}
+                  onChange={(e) => {
+                    setCustomSac(e.target.value);
+                    setCustomNotice(null);
+                  }}
                   placeholder="C..."
                 />
+                <div className="lookup-row">
+                  <input
+                    aria-label="Custom SAC symbol"
+                    className="input"
+                    value={customSymbol}
+                    maxLength={12}
+                    onChange={(e) => setCustomSymbol(e.target.value)}
+                    placeholder="CUSTOM"
+                  />
+                  <PushButton
+                    size="sm"
+                    variant="violet"
+                    disabled={busyAction !== null}
+                    onClick={handleRegisterCustomSac}
+                  >
+                    {busyAction === 'Register Custom SAC' ? 'Registering...' : 'Register Custom SAC (50% LTV)'}
+                  </PushButton>
+                </div>
+                {customNotice && (
+                  <p className="flow-sub" role="status" style={{ color: 'var(--active-fg)', fontWeight: 500 }}>
+                    {customNotice}
+                  </p>
+                )}
                 <span className="flow-sub">
-                  Bring your own Testnet issuer so you can authorize trustlines, mint collateral, and test deposits or clawbacks end-to-end.
+                  Registering adds your Testnet SAC to the Coordinator at 50% LTV so Create Custom Pod succeeds without AssetNotRegistered (#3). Then your own SAC issuer calls set_authorized(pod, true), and running Reconcile or Deposit moves the pod from PendingApproval to Active.
                 </span>
               </div>
             ) : (
@@ -634,6 +697,13 @@ export function MyPodView({
                 <span className="kicker">Requires funded wallet from Step 1</span>
               )}
             </div>
+            {selectedAsset === 'custom' && (
+              <p className="flow-sub" style={{ marginTop: 6 }}>
+                {customRegistered && customRegistered === customSac.trim()
+                  ? `Custom SAC ${customRegistered.slice(0, 8)}...${customRegistered.slice(-4)} is registered at 50% LTV. After creating the pod, call set_authorized(pod, true) from your own issuer and run Reconcile or Deposit to move it to Active.`
+                  : 'Custom SAC pods are authorized by your own issuer (set_authorized(pod, true)) and auto-activate on Reconcile or Deposit.'}
+              </p>
+            )}
           </article>
 
           {/* Step 4: Guided action rows */}

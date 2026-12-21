@@ -12,7 +12,7 @@ It handles:
 ```ts
 import { FirebreakClient, checkWalletNetworkCompatibility } from 'firebreak-client';
 
-const client = FirebreakClient.testnet('CCWHBJOVL7SSZ74AISULG7LTWTF5YXVO7ZZL5NE4QDDJU7BYSDT2C7OX');
+const client = FirebreakClient.testnet('CCFEAP3Q3PLFHX6WILS7QQIOGADKSN5TOMDMN7YKUYMGJFMTFZFAPRX7');
 const pos = await client.getPosition(1);
 const repayWAddress = client.repaymentAddress(1);
 const metaMaskOk = checkWalletNetworkCompatibility('metamask', 'testnet');

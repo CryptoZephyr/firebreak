@@ -1,23 +1,36 @@
 # Firebreak
 
-Segregated Soroban collateral pods for regulated Stellar assets, so one issuer freeze or clawback stays inside one borrower's loan instead of locking up or draining the whole lending pool.
+Dedicated Soroban collateral pods for regulated Stellar assets, so freezing or clawing back one borrower never locks up or drains everyone else's funds.
 
 - **Live app:** https://firebreak-hq.vercel.app
 - **Rust SDK (crates.io):** https://crates.io/crates/firebreak-sdk (`0.1.0`)
 - **TypeScript SDK (npm):** https://www.npmjs.com/package/firebreak-client (`0.1.0`)
 - **Docs:** [Decisions](docs/DECISIONS.md) | [Design system](docs/DESIGN_SYSTEM.md) | [Demo script](docs/DEMO_SCRIPT.md)
 
+## Who it is for
+
+- **Soroban DeFi and Blend-adjacent developers:** drop `firebreak-sdk` (5 Rust calls) and `firebreak-client` into a lending vault or escrow to accept regulated SAC collateral without rewriting your vault or exposing healthy users to contagion.
+- **Regulated asset issuers and compliance teams:** keep per-borrower approve, freeze, and clawback authority on public, auditable contract addresses without bricking innocent holders.
+- **Institutional borrowers and credit desks:** pledge tokenized funds (`tTBILL` Testnet simulation) or regulated stablecoins (`tEUR` Testnet simulation) without absorbing another borrower's compliance shortfall.
+
+## Concrete example
+
+Two borrowers each pledge `500 tTBILL`, and Borrower 2 borrows `250 tUSDC`. When the issuer freezes Borrower 2 and claws back `400 tTBILL` while frozen, a standard pooled vault blocks withdrawals for everyone (`Error(Contract, #11)`) and cuts Borrower 1 down to `300 tTBILL` (a 40% socialized loss). Under Firebreak, only Pod #2 enters sticky `Quarantined` status, `150 tUSDC` of uncovered debt is booked honestly to `FirstLossDeficit`, and Borrower 1 withdraws all `500 tTBILL` intact.
+
 ## Problem
 
-On Stellar, tokenized real-world assets such as treasury funds and regulated stablecoins carry `AUTH_REQUIRED`, `AUTH_REVOCABLE`, and `AUTH_CLAWBACK_ENABLED` flags. When a lending market pools multiple borrowers' regulated collateral in one vault contract, a single issuer freeze bricks withdrawals for everyone (`Error #11`), and a clawback drains the shared bucket so healthy depositors absorb the loss.
+Regulated real-world assets (RWAs) and compliant stablecoins on Stellar carry `AUTH_REQUIRED`, `AUTH_REVOCABLE`, and `AUTH_CLAWBACK_ENABLED` flags by law. In standard pooled Soroban lending vaults and DeFi contracts, every borrower's collateral sits at one shared contract address.
+
+- **Almost all classic Stellar RWAs carry clawback:** RedStone Research's October 16, 2026 on-chain Horizon scan found **97.8% of the $1.16B in RWAs issued as classic Stellar assets have clawback enabled**, alongside regulated stablecoins such as `YLDS`, `EURCV`, and `PYUSD`. That compliance requirement keeps almost all RWA issuance on Stellar out of DeFi, even as tokenized RWAs on Stellar passed $5B in 2026.
+- **Pooled SAC balances expose every holder at once:** OpenZeppelin's Stellar Contracts docs warn that over a Stellar Asset Contract (SAC), the issuer can freeze or claw back the token contract's pooled balance, affecting every holder simultaneously. A freeze bricks withdrawals for everyone (`Error(Contract, #11)`), and a clawback drains the shared bucket silently with zero contract callback.
 
 Firebreak uses three Stellar Protocol 28 and 30 primitives together to stop that contagion:
 
-- **CAP-85 `ExternalRef` pods:** Each borrower gets a dedicated pod contract instance referencing one shared `2,491B` Wasm implementation, with 1-tx atomic fleet upgrades and an optional owner-only `pin_to_wasm` opt-out.
-- **CAP-87 `ml_dsa_44_verify`:** Fleet upgrades require both admin auth and a domain-separated, nonce-bound post-quantum ML-DSA-44 co-signature.
-- **CAP-84 muxed contract addresses (`W...`):** Unrestricted `tUSDC` cash repayments route into one shared Coordinator cash pool with deterministic per-loan `to_muxed_id` attribution.
+- **CAP-85 `ExternalRef` pods (regulated clawback collateral):** Each borrower gets a dedicated pod contract instance referencing one shared `2,491B` Wasm implementation, with 1-tx atomic fleet upgrades and an optional owner-only `pin_to_wasm` opt-out.
+- **CAP-87 `ml_dsa_44_verify` (fleet upgrade gate):** Fleet upgrades require both admin auth and a domain-separated, nonce-bound post-quantum ML-DSA-44 co-signature.
+- **CAP-84 muxed contract addresses (`W...`, unrestricted cash repayments):** Unrestricted `tUSDC` repayments route into one shared Coordinator cash pool with deterministic per-loan `to_muxed_id` attribution.
 
-All pod addresses, balances, and repayment IDs are public and auditable on Stellar. Firebreak provides segregated custody, not privacy or ZK hiding.
+All pod addresses, balances, and repayment IDs are public and auditable on Stellar. Firebreak provides segregated custody with zero TEEs, zero ZK, and zero Confidential Tokens.
 
 ## Architecture
 
@@ -52,13 +65,13 @@ flowchart LR
 ## User Guide
 
 1. **Overview (`#/`):** Read the value proposition, compare the live Testnet proof (`500.00 tTBILL` intact vs `300.00 tTBILL` pooled), and pick either `Launch Pod Desk` or `Replay Freeze & Clawback`.
-2. **Attack Lab (`#/lab`):** Toggle `tTBILL` or `tEUR` (50% LTV) and step through `1 Freeze Pod #2`, `2 Clawback 400`, and `3 Pod #1 Withdraws`. Each step links to its live Stellar Expert Testnet transaction.
+2. **Attack Lab (`#/lab`):** Under `tTBILL`, step through `1 Freeze Pod #2`, `2 Clawback 400`, and `3 Pod #1 Withdraws`, then inspect the verified Protocol 30 refusal and upgrade transactions (`pin_to_wasm`, ML-DSA-44 `upgrade_pod_fleet`, CAP-84 `W...` repayment, `reconcile`, `sweep_quarantined`, and `PooledVault` control withdrawal). Toggle `tEUR` to inspect multi-asset Pod #3 live on the same Coordinator without mislabeled `tTBILL` hashes.
 3. **My Pod (`#/pod`):**
    - **Read-only (no wallet needed):** Pod #1 auto-loads on open. Switch to Pod #2 (`Quarantined`, `400.0000000` clawed back), Pod #3 (`tEUR`), or look up any numeric loan ID.
    - **Interactive (Varial on Stellar Testnet):**
      1. Connect Varial and click `Fund with Friendbot` if the Testnet account does not exist yet.
-     2. Click `Add Trustlines (Varial)` once, then click `Mint 1,000 tTBILL`, `Mint 1,000 tEUR`, or `Mint 1,000 tUSDC` via `/api/faucet`. Open `Send or receive Testnet tokens` to copy your receive address or send tokens between Testnet wallets.
-     3. Click `Create Pod` (deploys in `PendingApproval`), then click `Authorize Pod` so the server issuer approves it for deposits.
+     2. Click `Add Trustlines (Varial)` once, then click `Mint 1,000 tTBILL`, `Mint 1,000 tEUR`, or `Mint 1,000 tUSDC` via `/api/faucet`. To use another Testnet SAC, pick `Use My Own SAC`, enter its `C...` address and symbol, and click `Register Custom SAC (50% LTV)`. Open `Send or receive Testnet tokens` to copy your receive address or send tokens between Testnet wallets.
+     3. Click `Create Pod` (deploys in `PendingApproval`), then click `Authorize Pod` for `tTBILL`/`tEUR` (or call `set_authorized(pod, true)` from your own issuer for custom SACs).
      4. Run `Deposit`, `Borrow`, `Repay` (`W...` muxed route), `Withdraw`, `Pin`, and `Reconcile` in order.
 4. **SDK (`#/sdk`):** Copy the Rust and TypeScript integration snippets and view live contract addresses and measured fees.
 
@@ -111,7 +124,7 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `624,680`, owner `
 
 - **Testnet only, unaudited:** Contracts have not undergone an external security audit. Do not deploy with real funds.
 - **Simulated assets:** `tTBILL`, `tEUR`, and `tUSDC` are developer-issued Stellar Testnet assets with no real-world value.
-- **Faucet trust boundary:** `apps/web/api/faucet.ts` holds Testnet-only issuer and admin secrets in encrypted Vercel environment variables so browser users can mint demo tokens and authorize pods. A production issuer would run its own KYC/compliance signing infrastructure.
+- **Faucet trust boundary:** `apps/web/api/faucet.ts` holds Testnet-only issuer and admin secrets in encrypted Vercel environment variables so browser users can mint demo tokens, authorize `tTBILL`/`tEUR` pods, and register custom Testnet SACs at 50% LTV. A production issuer would run its own KYC/compliance signing infrastructure.
 - **Not private:** Pod balances, owners, and `W...` repayment IDs are public on-chain.
 - **Wallet support:** Browser signing uses Varial on Stellar Testnet. MetaMask Stellar is Pubnet-only today (`connect-stellar#19`).
 - **First-loss deficit accounting:** When a quarantined pod's remaining collateral cannot cover debt, `sweep_quarantined` records the shortfall in `FirstLossDeficit` rather than socializing it across active borrowers. A real protocol needs a funded insurance tranche or backstop auction to clear that deficit.
@@ -126,7 +139,7 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `624,680`, owner `
 
 ## Reproduce
 
-Requires `stellar-cli` `30.1.0` and Node.js 22. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm`.
+Requires `stellar-cli` `30.1.0` and Node.js 22. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm` and execute unit, adversarial refusal, and deterministic 64-scenario invariant tests.
 
 ```bash
 bash scripts/secret-scan.sh

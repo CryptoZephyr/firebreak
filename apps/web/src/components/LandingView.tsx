@@ -35,23 +35,23 @@ const PROTOCOL_SPECS = [
   {
     cap: 'CAP-85 · Protocol 28',
     name: 'ExternalRef custody pods',
-    detail: 'Each borrower position references one 2,491B Wasm. Owners can opt out permanently with pin_to_wasm.',
+    detail: `Each borrower position references one ${manifest.contracts.podV1Bytes.toLocaleString()}B Wasm. Owners can opt out permanently with pin_to_wasm.`,
     metricLabel: 'Create / pin fee',
-    metricValue: '621,523 / 4,194 str',
+    metricValue: `${Number(manifest.feesChargedStroops.createPodCap85).toLocaleString()} / ${Number(manifest.feesChargedStroops.pinToWasm).toLocaleString()} str`,
   },
   {
     cap: 'CAP-87 · Protocol 30',
     name: 'ML-DSA-44 fleet upgrades',
     detail: 'Upgrades require a domain-separated post-quantum signature and monotonic nonce, blocking replays.',
     metricLabel: 'Fleet upgrade fee',
-    metricValue: '16,799 str',
+    metricValue: `${Number(manifest.feesChargedStroops.upgradePodFleetMlDsa).toLocaleString()} str`,
   },
   {
     cap: 'CAP-84 · Protocol 30',
     name: 'Muxed W... cash routing',
     detail: 'Unrestricted tUSDC repayments settle into one shared pool with per-loan W... attribution.',
     metricLabel: 'repay_via_muxed fee',
-    metricValue: '9,199 str',
+    metricValue: `${Number(manifest.feesChargedStroops.repayViaMuxed).toLocaleString()} str`,
   },
 ];
 
@@ -75,7 +75,7 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
           <p className="kicker">Stellar Testnet · Protocol 28 & 30</p>
           <h1 className="hero-title">Segregated custody for regulated Stellar assets.</h1>
           <p className="hero-lead">
-            Put each borrower in an isolated Soroban pod so an issuer freeze or clawback stays inside one loan instead of draining the whole lending pool.
+            97.8% of $1.16B in classic Stellar RWAs carry clawback flags. Put each borrower in a dedicated Soroban pod so an issuer freeze or clawback stays inside one loan instead of draining the whole lending pool.
           </p>
 
           <div className="pod-actions">

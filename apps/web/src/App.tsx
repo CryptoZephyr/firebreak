@@ -33,6 +33,7 @@ const shortAddr = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
 
 export function App() {
   const [tab, setTab] = useState<TabId>(parseHashTab);
+  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [wallet, setWallet] = useState<WalletSession | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
@@ -141,7 +142,14 @@ export function App() {
             />
           )}
           {tab === 'lab' && (
-            <AttackLabView onGoMyPod={() => navigate('pod')} onGoSdk={() => navigate('sdk')} />
+            <AttackLabView
+              onGoMyPod={() => navigate('pod')}
+              onGoSdk={() => navigate('sdk')}
+              onInspectPod={(loanId) => {
+                setSelectedLoanId(loanId);
+                navigate('pod');
+              }}
+            />
           )}
           {tab === 'pod' && (
             <MyPodView
@@ -149,6 +157,7 @@ export function App() {
               walletError={walletError}
               connecting={connecting}
               onConnectWallet={handleWalletClick}
+              initialLoanId={selectedLoanId}
             />
           )}
           {tab === 'sdk' && <SdkView />}

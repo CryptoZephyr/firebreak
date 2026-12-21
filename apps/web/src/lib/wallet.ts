@@ -232,6 +232,41 @@ export async function faucetAuthorizePod(
   return { txHash: data.txHash, status: data.status ?? 'Active' };
 }
 
+export async function faucetRegisterAsset(
+  asset: string,
+  symbol = 'CUSTOM',
+): Promise<{
+  txHash: string | null;
+  alreadyRegistered: boolean;
+  asset: string;
+  symbol: string;
+  ltvBps: number;
+}> {
+  const res = await fetch('/api/faucet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'register_asset', asset, symbol }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    txHash?: string;
+    alreadyRegistered?: boolean;
+    asset?: string;
+    symbol?: string;
+    ltvBps?: number;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Asset registration failed (HTTP ${res.status}).`);
+  }
+  return {
+    txHash: data.txHash ?? null,
+    alreadyRegistered: Boolean(data.alreadyRegistered),
+    asset: data.asset ?? asset,
+    symbol: data.symbol ?? symbol,
+    ltvBps: data.ltvBps ?? 5000,
+  };
+}
+
 export function formatRpcError(raw: string): string {
   if (/not found/i.test(raw) && /account/i.test(raw)) {
     return 'This Testnet wallet has not been funded yet. Click "Fund with Friendbot" in Step 1 to activate it with free Testnet XLM.';
