@@ -11,6 +11,7 @@ import {
   faucetAuthorizePod,
   faucetMint,
   fundTestnetAccount,
+  sendAssetPayment,
   signAndSubmitOp,
   type TestnetAccountInfo,
   type WalletSession,
@@ -71,6 +72,10 @@ export function MyPodView({
   const [acctLoading, setAcctLoading] = useState(false);
   const [acctError, setAcctError] = useState<string | null>(null);
   const [funding, setFunding] = useState(false);
+
+  const [transferAsset, setTransferAsset] = useState<'tTBILL' | 'tEUR' | 'tUSDC'>('tUSDC');
+  const [transferTo, setTransferTo] = useState('');
+  const [transferAmount, setTransferAmount] = useState('10');
 
   const client = FirebreakClient.testnet(manifest.contracts.coordinator);
 
@@ -185,6 +190,38 @@ export function MyPodView({
       const res = await faucetAuthorizePod(pos.loanId.toString(), pos.pod, assetCode);
       setTxNotice({ label: `Authorized Pod #${pos.loanId.toString()}`, hash: res.txHash });
       await loadPosition(pos.loanId.toString());
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSendAsset = async () => {
+    if (!wallet) return;
+    const dest = transferTo.trim();
+    if (!/^G[A-Z2-7]{55}$/.test(dest)) {
+      setActionError('Enter a valid 56-character Stellar G... destination address.');
+      return;
+    }
+    const amt = Number(transferAmount.trim());
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setActionError('Enter a positive transfer amount.');
+      return;
+    }
+    setBusyAction('Send Token');
+    setActionError(null);
+    try {
+      const hash = await sendAssetPayment(
+        wallet.address,
+        dest,
+        transferAsset,
+        manifest.assets[transferAsset].issuer,
+        amt.toFixed(7),
+      );
+      setTxNotice({ label: `Sent ${amt} ${transferAsset}`, hash });
+      setTransferTo('');
+      await refreshAccount(wallet.address);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -328,7 +365,7 @@ export function MyPodView({
         </div>
         <div className={`readiness-item ${txNotice ? 'is-done' : ''}`}>
           <span className="readiness-dot" aria-hidden="true" />
-          <span>{txNotice ? `3. Proof: ${txNotice.label}` : '3. No tx submitted this session'}</span>
+          <span>{txNotice ? `3. Confirmed: ${txNotice.label}` : '3. Ready to confirm an action'}</span>
         </div>
       </div>
 
@@ -493,6 +530,73 @@ export function MyPodView({
                 )}
               </div>
             )}
+
+            <details className="transfer-panel">
+              <summary className="transfer-summary">Send or receive Testnet tokens</summary>
+              <div className="transfer-body">
+                <div className="asset-box-row">
+                  <span>Receive address</span>
+                  {wallet ? (
+                    <button
+                      type="button"
+                      className="copy-inline copy-dark"
+                      onClick={() => copyText(wallet.address, 'recv')}
+                    >
+                      <span>{copiedKey === 'recv' ? 'Copied' : `${wallet.address.slice(0, 8)}...${wallet.address.slice(-6)}`}</span>
+                      <CopyIcon size={13} />
+                    </button>
+                  ) : (
+                    <span className="kicker">Connect wallet in Step 1</span>
+                  )}
+                </div>
+
+                <div className="flow-actions">
+                  {(['tUSDC', 'tTBILL', 'tEUR'] as const).map((code) => (
+                    <PushButton
+                      key={code}
+                      size="sm"
+                      variant={transferAsset === code ? 'violet' : 'cream'}
+                      onClick={() => setTransferAsset(code)}
+                    >
+                      {code}
+                    </PushButton>
+                  ))}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="send-dest" className="kicker">Recipient wallet (G...)</label>
+                  <input
+                    id="send-dest"
+                    className="input"
+                    value={transferTo}
+                    onChange={(e) => setTransferTo(e.target.value)}
+                    placeholder="G..."
+                  />
+                </div>
+
+                <div className="lookup-row">
+                  <input
+                    aria-label="Send amount"
+                    className="input"
+                    value={transferAmount}
+                    onChange={(e) => setTransferAmount(e.target.value)}
+                    placeholder="10"
+                  />
+                  <PushButton
+                    size="sm"
+                    variant="violet"
+                    disabled={!walletFunded || busyAction !== null}
+                    onClick={handleSendAsset}
+                  >
+                    {busyAction === 'Send Token' ? 'Sending...' : `Send ${transferAsset}`}
+                  </PushButton>
+                </div>
+
+                <p className="flow-sub">
+                  For loan repayments, use Repay in Step 4 so tUSDC routes through the loan W-address. Direct wallet transfers require the recipient to hold a trustline first.
+                </p>
+              </div>
+            </details>
           </article>
 
           {/* Step 3: Create & authorize your pod */}

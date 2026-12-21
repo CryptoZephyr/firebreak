@@ -133,6 +133,62 @@ export async function addAssetTrustlines(
   return submitted.hash;
 }
 
+export async function sendAssetPayment(
+  fromAddress: string,
+  destination: string,
+  assetCode: string,
+  assetIssuer: string,
+  amount: string,
+  networkPassphrase = Networks.TESTNET,
+): Promise<string> {
+  const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
+  const account = await horizon.loadAccount(fromAddress);
+  const tx = new TransactionBuilder(account, {
+    fee: '100000',
+    networkPassphrase,
+  })
+    .addOperation(
+      Operation.payment({
+        destination,
+        asset: new Asset(assetCode, assetIssuer),
+        amount,
+      }),
+    )
+    .setTimeout(60)
+    .build();
+
+  const signed = await signTransaction(tx.toXDR(), {
+    networkPassphrase,
+    address: fromAddress,
+  });
+  if (signed.error || !signed.signedTxXdr) {
+    throw new Error(
+      typeof signed.error === 'string' ? signed.error : 'Payment signing was cancelled.',
+    );
+  }
+  const built = TransactionBuilder.fromXDR(signed.signedTxXdr, networkPassphrase);
+  try {
+    const submitted = await horizon.submitTransaction(built);
+    return submitted.hash;
+  } catch (err) {
+    const e = err as { response?: { data?: { extras?: { result_codes?: { operations?: string[] } } } }; message?: string };
+    const ops = e?.response?.data?.extras?.result_codes?.operations;
+    if (ops?.includes('op_no_trust')) {
+      throw new Error(`Destination wallet has not added a ${assetCode} trustline yet.`);
+    }
+    if (ops?.includes('op_not_authorized')) {
+      throw new Error(`Destination wallet is not authorized to hold ${assetCode} yet.`);
+    }
+    if (ops?.includes('op_underfunded')) {
+      throw new Error(`Insufficient ${assetCode} balance in your wallet.`);
+    }
+    if (ops?.includes('op_no_destination')) {
+      throw new Error('Destination Testnet account does not exist yet. Fund it with Friendbot first.');
+    }
+    throw err;
+  }
+}
+
 export async function faucetMint(
   address: string,
   asset: 'tTBILL' | 'tEUR' | 'tUSDC',
