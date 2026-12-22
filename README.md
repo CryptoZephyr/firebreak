@@ -15,7 +15,8 @@ No wallet or install is needed for the first two steps.
 1. **Watch the clawback replay:** [firebreak-hq.vercel.app/#/lab](https://firebreak-hq.vercel.app/#/lab). Click the three steps in order: the issuer freezes another borrower, claws back `400 tTBILL`, then you withdraw. You'll see the shared pool pay you back `300` while your Firebreak pod returns all `500`, and each step links to its real Testnet transaction.
 2. **Inspect the live pods:** [firebreak-hq.vercel.app/#/pod](https://firebreak-hq.vercel.app/#/pod). It opens on Pod #2, the frozen borrower, shown as `Quarantined` with `400 tTBILL` clawed back. Switch to Pod #1, the other borrower: it is still `Active` and reads `0.00` because its owner already withdrew the full `500 tTBILL`, with a link to that withdrawal. Both are read live from the Coordinator.
 3. **Check the headline transaction:** [Pod #1 withdraws `500.00 tTBILL` intact](https://stellar.expert/explorer/testnet/tx/b751752e115a6345919728ea62328a7b056e7bb88613a8b3c50109fee70cc2dd) after the [`400 tTBILL` clawback from Pod #2](https://stellar.expert/explorer/testnet/tx/017c198325f901868f84dce53caae09475acb467f2606531870ec81a3f1ae09a).
-4. **Rerun it yourself:** `bash scripts/demo.sh` deploys fresh contracts on Testnet and replays the whole scenario, printing every transaction hash. It needs the tools listed in [Reproduce](#reproduce).
+4. **See the same clawback hit a lending pool:** we ran it against a pool on Blend's unmodified v2 code. There you got back `100` of your `500`, while in Firebreak you kept all `500`. Every transaction is in [docs/BLEND_COMPARISON.md](docs/BLEND_COMPARISON.md). Caveat: it's a pool we deployed, with our asset and our oracle price, and borrowing wasn't tested.
+5. **Rerun it yourself:** `bash scripts/demo.sh` deploys fresh contracts on Testnet and replays the whole scenario, printing every transaction hash. It needs the tools listed in [Reproduce](#reproduce).
 
 Project notes: [Decisions](docs/DECISIONS.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Demo script](docs/DEMO_SCRIPT.md)
 
@@ -166,7 +167,7 @@ This is every step on the My Pod page (`#/pod`), in plain terms. You need the Va
 3. **Add trustlines.** On Stellar you must opt in before you can hold a classic asset. You sign one transaction that adds trustlines for `tTBILL`, `tEUR` and `tUSDC`. `rwaXAU` is an OpenZeppelin token contract rather than a classic asset, so it needs no trustline.
 4. **Mint test tokens.** The faucet server sends you tokens using its Testnet issuer keys, so nothing pops up in your wallet. For `tTBILL` and `tEUR` it also marks your trustline as authorized, because those are regulated assets. For `rwaXAU` it first marks your address as KYC-verified in the `IdentityVerifier` contract, then mints to you.
 5. **Create your pod.** You sign `create_pod` for the asset you chose. The Coordinator deploys your pod and gives it a loan ID. The pod starts as `PendingApproval`, so it can't take deposits yet.
-6. **Authorize your pod.** The faucet server does this for you, so there's no wallet popup. The issuer approves your pod address to hold the asset (a trustline authorization for `tTBILL` and `tEUR`, a KYC mark in `IdentityVerifier` for `rwaXAU`), then the Coordinator admin calls `authorize_pod`. Your pod is now `Active`.
+6. **Authorize your pod.** The faucet server does this for you, so there's no wallet popup. The issuer approves your pod address to hold the asset (a trustline authorization for `tTBILL` and `tEUR`, a KYC mark in `IdentityVerifier` for `rwaXAU`). That approval is what decides who gets in. The Coordinator admin then calls `authorize_pod` to mark the pod `Active`, but a `reconcile` or your first deposit would do the same once the issuer has approved it.
 7. **Deposit.** You move collateral from your wallet into your pod.
 8. **Borrow.** You draw `tUSDC` from the shared cash pool. Your total debt can be at most 50% of your collateral's live USD value (the LTV limit). `tTBILL` is priced at $1, while `tEUR` and `rwaXAU` use live Reflector prices. Above 75% the loan can be liquidated.
 9. **Repay.** You send `tUSDC` back through `repay_via_muxed`. The payment goes to your loan's own `W...` address, a muxed address that carries your loan ID, so the Coordinator credits the right loan. A plain transfer to the Coordinator is refused with error #10.
@@ -262,7 +263,7 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `659,810`, owner `
 
 | Rule enforced | Refusal verified | Matching success verified |
 | --- | --- | --- |
-| Unapproved pod cannot accept deposits | Deposit while `PendingApproval` fails with `Error(Contract, #5)` | After auth/KYC, Pod #1 deposits `500.00 tTBILL` ([tx](https://stellar.expert/explorer/testnet/tx/07241cbcdb3271f3a4ec3eac6a1bd3d4056874c2b4b6b28280a57213238304bf)) |
+| A pod the issuer hasn't approved cannot accept deposits | Deposit while `PendingApproval` fails with `Error(Contract, #5)` | After auth/KYC, Pod #1 deposits `500.00 tTBILL` ([tx](https://stellar.expert/explorer/testnet/tx/07241cbcdb3271f3a4ec3eac6a1bd3d4056874c2b4b6b28280a57213238304bf)) |
 | Only pod owner can pin Wasm | Cross-owner `pin_to_wasm` on Pod #2 refused | Pod #2 owner pins to `v1` ([tx](https://stellar.expert/explorer/testnet/tx/543e3c671167c59584f0fc626d3740c268c6e797154e65aa0efdc1659df04662)) |
 | Fleet upgrade requires valid ML-DSA-44 + fresh nonce | Invalid signature and replayed nonce both refused | Valid upgrade moves Pod #1 to `v2` while Pod #2 stays `v1` ([tx](https://stellar.expert/explorer/testnet/tx/eb4833e1ab4dfc6f24432222a2200cbeb24865b8ae6d64962063424f4a9525dd)) |
 | Repayment requires CAP-84 `W...` muxed ID | Plain `C...` transfer refused with `Error(Contract, #10)` | `repay_via_muxed` reduces loan debt to `0` ([tx](https://stellar.expert/explorer/testnet/tx/bf1a402870dc8151633a1ddc3857b14ced69519d04c612918f9b31f7e1eb4e69)) |
@@ -274,10 +275,11 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `659,810`, owner `
 
 The Coordinator admin is set once at `initialize`.
 
-- **The admin can** register assets and liquidators, authorize pending pods after KYC, and upgrade every unpinned pod in one transaction. That upgrade also needs a fresh, nonce-bound ML-DSA-44 signature.
+- **The admin can** register assets and liquidators, mark pending pods `Active` with `authorize_pod`, and upgrade every unpinned pod in one transaction. That upgrade also needs a fresh, nonce-bound ML-DSA-44 signature.
+- **The issuer decides who gets in, not the admin.** `reconcile`, which anyone can call, and every deposit move a `PendingApproval` pod to `Active` as soon as the issuer's check passes: trustline authorization for a classic asset, not frozen and KYC-verified for an ERC-3643 token. `authorize_pod` is a second way to activate a pod, and if the admin uses it on a pod the issuer hasn't approved, the next `reconcile` quarantines that pod.
 - **The admin can't** move collateral out of a pod directly. Only the Coordinator's deposit, withdraw, sweep and liquidate paths can release funds, and a direct call to a pod's `release` is refused.
 - **The admin can't** upgrade a pod its owner has pinned with `pin_to_wasm`, and nobody can pin someone else's pod.
-- **Open point:** `create_pod` doesn't require the owner's signature, so anyone can open an empty pod in someone else's name. Such a pod holds nothing until that owner deposits, and it can't take deposits until the admin authorizes it. Adding `owner.require_auth()` would close this and needs a redeploy.
+- **Open point:** `create_pod` doesn't require the owner's signature, so anyone can open an empty pod in someone else's name. Such a pod holds nothing until that owner deposits, which only the owner can sign. Adding `owner.require_auth()` would close this and needs a redeploy.
 
 ## Common errors
 
@@ -287,7 +289,7 @@ The Coordinator admin is set once at `initialize`.
 | 2 | `NotInitialized` | The Coordinator has no admin yet | Call `initialize` first |
 | 3 | `AssetNotRegistered` | The asset is not registered or is inactive | Admin calls `register_asset` |
 | 4 | `PodQuarantined` | The pod is Quarantined after a compliance event | Only sweep can move it now |
-| 5 | `PodNotAuthorized` | The pod is still PendingApproval | Admin calls `authorize_pod` after KYC |
+| 5 | `PodNotAuthorized` | The pod is still PendingApproval | The issuer approves the pod address, then run `reconcile` (or the admin calls `authorize_pod`) |
 | 6 | `PodNotFound` | No pod exists for that loan ID | Check the loan ID |
 | 7 | `InvalidAmount` | Amount is zero, negative or above the balance | Send a positive amount within the balance |
 | 8 | `InsufficientCollateral` | The borrow or withdraw would break the LTV limit | Borrow less, repay first, or add collateral |
