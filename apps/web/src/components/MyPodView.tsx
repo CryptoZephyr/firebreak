@@ -777,10 +777,10 @@ export function MyPodView({
                 <strong>Create &amp; authorize your pod</strong>
                 <p className="flow-sub">
                   {selectedAsset === 'custom'
-                    ? `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM). Authorize it from your own SAC issuer, then run Reconcile or Deposit.`
+                    ? `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM on Dec 21, 2026; Testnet fees vary). Authorize it from your own SAC issuer, then run Reconcile or Deposit.`
                     : selectedAsset === 'rwaXAU'
-                      ? `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM). Click Authorize Pod so the server registers the pod in IdentityVerifier and activates it.`
-                      : `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM). Then click Authorize Pod so the server issuer approves it for deposits.`}
+                      ? `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM on Dec 21, 2026; Testnet fees vary). Click Authorize Pod so the server registers the pod in IdentityVerifier and activates it.`
+                      : `Creates a CAP-85 pod in PendingApproval status (~${createPodFeeXlm} XLM on Dec 21, 2026; Testnet fees vary). Then click Authorize Pod so the server issuer approves it for deposits.`}
                 </p>
               </div>
             </div>
