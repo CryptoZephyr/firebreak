@@ -1,17 +1,28 @@
 # Firebreak
 
-Dedicated Soroban collateral pods and SDK for regulated Stellar RWAs, isolating issuer freezes and clawbacks per borrower so DeFi pools stay safe.
+[![CI](https://github.com/CryptoZephyr/firebreak/actions/workflows/ci.yml/badge.svg)](https://github.com/CryptoZephyr/firebreak/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/firebreak-client?label=firebreak-client)](https://www.npmjs.com/package/firebreak-client) [![crates.io](https://img.shields.io/crates/v/firebreak-sdk?label=firebreak-sdk)](https://crates.io/crates/firebreak-sdk) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-- **Live app:** https://firebreak-hq.vercel.app
-- **Rust SDK (crates.io):** https://crates.io/crates/firebreak-sdk (`0.2.0`)
-- **TypeScript SDK (npm):** https://www.npmjs.com/package/firebreak-client (`0.2.1`)
-- **Docs:** [Decisions](docs/DECISIONS.md) | [Design system](docs/DESIGN_SYSTEM.md) | [Demo script](docs/DEMO_SCRIPT.md)
+**One frozen borrower shouldn't cost everyone else.**
+
+Firebreak gives every borrower their own Soroban custody pod for regulated Stellar assets. When an issuer freezes or claws back one borrower's collateral, only that loan is hit, and everyone else in the lending pool keeps their collateral and can still withdraw. It runs on Stellar Testnet (Protocol 30), has no token and never pools collateral.
+
+[Open the app](https://firebreak-hq.vercel.app) · [Watch the clawback replay](https://firebreak-hq.vercel.app/#/lab) · [Read the docs](https://firebreak-hq.vercel.app/#/sdk) · [Rust SDK](https://crates.io/crates/firebreak-sdk) · [TypeScript client](https://www.npmjs.com/package/firebreak-client)
+
+Project notes: [Decisions](docs/DECISIONS.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Demo script](docs/DEMO_SCRIPT.md)
 
 ## Problem
 
 [RedStone's October 16, 2026 data](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) shows 97.8% of the $1.16B in RWAs issued as classic Stellar assets carry clawback flags (`AUTH_CLAWBACK_ENABLED`), alongside `$5B+` in tokenized RWAs on Stellar in 2026. OpenZeppelin's Soroban token docs explicitly warn that over a pooled Stellar Asset Contract (SAC) balance, one issuer freeze or clawback hits every holder sharing that contract address at once.
 
 In DeFi lending, pooling multiple borrowers' regulated collateral in one vault creates two compounding failures: a single compliance flag bricks withdrawals for healthy borrowers (`Error #11`), and a silent `clawback` or ERC-3643 `forced_transfer` drains the shared bucket with no native on-chain borrower attribution.
+
+## How it works
+
+1. A lending app registers a regulated asset on the Firebreak Coordinator and sends your deposit into a pod created just for your loan. The pod is its own contract address, so your collateral never shares a balance with anyone else's.
+2. You borrow `tUSDC` against your pod. The Coordinator checks the loan-to-value limit using a live SEP-40 price, and refuses if the price is stale.
+3. The issuer freezes another borrower and claws back their collateral. Because only that borrower's pod holds their tokens, the clawback can't reach yours.
+4. Anyone can call `reconcile` on the affected loan. The Coordinator spots the missing collateral, marks that pod `Quarantined` and records the loss against that loan only.
+5. A registered liquidator sweeps what is left in the quarantined pod and books any shortfall as a `FirstLossDeficit` on that loan. You withdraw your full deposit as normal.
 
 ## Who it is for
 
@@ -21,12 +32,12 @@ In DeFi lending, pooling multiple borrowers' regulated collateral in one vault c
 
 ## Concrete example
 
-Two borrowers each deposit `500.00 tTBILL` and draw `tUSDC` against it. An issuer freezes Borrower 2 and claws back `400.00 tTBILL`.
+You and another borrower each deposit `500.00 tTBILL` and draw `tUSDC` against it. The issuer freezes the other borrower and claws back `400.00 tTBILL`.
 
-- **Pooled vault control (`CCQSHP3B...KKXE`):** Borrower 1's withdrawals fail while the vault is frozen (`Error #11`). After the clawback, the shared bucket drops from `1,000` to `600`, so Borrower 1 recovers only `300.00 tTBILL` instead of `500.00` (a 40% socialized loss).
-- **Firebreak (`CAGI2EVQ...6PR2`):** Borrower 2's pod (`Pod #2`) flips to `Quarantined`, attributes the `400.00` shortfall strictly to `Pod #2`, sweeps the remaining `100.00`, and records a transparent `150.00 tUSDC` `FirstLossDeficit`. Borrower 1 withdraws all `500.00 tTBILL` intact from `Pod #1`.
+- **Pooled vault control (`CCQSHP3B...KKXE`):** Your withdrawals fail while the vault is frozen (`Error #11`). After the clawback, the shared bucket drops from `1,000` to `600`, so you recover only `300.00 tTBILL` instead of `500.00` (a 40% socialized loss).
+- **Firebreak (`CAGI2EVQ...6PR2`):** The other borrower's pod (`Pod #2`) flips to `Quarantined`, the `400.00` shortfall is attributed strictly to `Pod #2`, the remaining `100.00` is swept, and a transparent `150.00 tUSDC` `FirstLossDeficit` is recorded. You withdraw all `500.00 tTBILL` intact from your pod (`Pod #1`).
 
-**Who covers the `150.00` deficit?** No custody design can stop an issuer from seizing collateral, so that loss is issuer risk the lender prices in, the same way a TradFi repo lender carries the risk of a regulator seizing collateral. Firebreak's job is to keep the loss on Borrower 2's loan alone. It attributes the shortfall on-chain with a `ClawbackAttributed` event (loan ID, owner, pod, amount), books the uncovered debt to `FirstLossDeficit` under that loan, and never spills it onto Borrower 1.
+**Who covers the `150.00` deficit?** No custody design can stop an issuer from seizing collateral. That loss is issuer risk the lender prices in, the same way a TradFi repo lender carries the risk of a regulator seizing collateral. Firebreak's job is to keep the loss on the frozen borrower's loan alone. It attributes the shortfall on-chain with a `ClawbackAttributed` event (loan ID, owner, pod, amount), books the uncovered debt to `FirstLossDeficit` under that loan, and never spills it onto you.
 
 The same isolation applies to OpenZeppelin ERC-3643 tokens (`rwaXAU`). Freezing and running `forced_transfer` on `1.00 rwaXAU` in `Pod #5` quarantines only `Pod #5` while `Pod #4` (`2.00 rwaXAU`) stays `Active`.
 
@@ -46,8 +57,8 @@ All pod addresses, balances, and repayment IDs are public and auditable on Stell
 
 ```mermaid
 flowchart LR
-  B1[Borrower 1] -->|deposit / borrow / withdraw| C[Firebreak Coordinator v2]
-  B2[Borrower 2] -->|deposit / borrow / withdraw| C
+  B1[You] -->|deposit / borrow / withdraw| C[Firebreak Coordinator v2]
+  B2[Another borrower] -->|deposit / borrow / withdraw| C
   B1 -->|repay tUSDC via W... muxed id| C
   O[Reflector SEP-40 Oracle] -->|EUR/USD & XAU/USD| C
   C -->|CAP-85 ExternalRef| P1[Pod #1 tTBILL Active v2]
@@ -61,15 +72,58 @@ flowchart LR
   P2 -.->|400 clawed back, 150 deficit| D[FirstLossDeficit]
 ```
 
+One clawback, from freeze to your withdrawal:
+
+```mermaid
+sequenceDiagram
+  actor Issuer
+  participant P2 as Pod #2 (other borrower)
+  actor Anyone
+  participant C as Coordinator
+  actor L as Registered liquidator
+  participant P1 as Pod #1 (yours)
+  actor You
+  Issuer->>P2: freeze, then claw back 400 tTBILL
+  Anyone->>C: reconcile(2)
+  C->>P2: read live balance and freeze state
+  P2-->>C: 100 tTBILL left, frozen
+  C->>C: mark Pod #2 Quarantined, emit ClawbackAttributed
+  Issuer->>P2: unfreeze so the remainder can move
+  L->>C: sweep_quarantined(2)
+  C->>P2: release remaining 100 tTBILL to liquidator
+  C->>C: book 150 tUSDC FirstLossDeficit on loan 2
+  You->>C: withdraw(1, 500)
+  C->>P1: release 500 tTBILL
+  P1-->>You: 500 tTBILL intact
+```
+
 ## Screenshots
 
 | Landing (360x780 mobile) | My Pod (360x780 mobile) |
 | --- | --- |
 | ![Firebreak landing mobile](docs/screenshots/landing-mobile.png) | ![Firebreak My Pod mobile](docs/screenshots/mypod-mobile.png) |
 
-| Attack Lab rwaXAU (1280x720 desktop) | SDK & Deployment (1280x720 desktop) |
+| Attack Lab rwaXAU (1280x720 desktop) | Docs (1280x720 desktop) |
 | --- | --- |
-| ![Firebreak Attack Lab rwaXAU desktop](docs/screenshots/attack-lab-desktop.png) | ![Firebreak SDK desktop](docs/screenshots/sdk-desktop.png) |
+| ![Firebreak Attack Lab rwaXAU desktop](docs/screenshots/attack-lab-desktop.png) | ![Firebreak docs desktop](docs/screenshots/sdk-desktop.png) |
+
+## Repository layout
+
+```text
+firebreak/
+├── contracts/
+│   ├── firebreak-coordinator/  Coordinator: assets, pods, loans, reconcile, sweep, fleet upgrades
+│   ├── firebreak-pod/          2,491B custody pod, one per borrower and asset (CAP-85)
+│   ├── firebreak-sdk/          firebreak-sdk on crates.io: 5-call Rust integration
+│   ├── firebreak-oz-rwa/       OpenZeppelin ERC-3643 rwaXAU test token
+│   ├── firebreak-oz-verifier/  On-chain IdentityVerifier for rwaXAU
+│   └── pooled-vault/           Deliberately vulnerable pooled control for comparison
+├── packages/firebreak-client/  firebreak-client on npm: TypeScript reads, builders, decoders
+├── apps/web/                   Vite + React app: landing, Attack Lab, My Pod, Docs, faucet API
+├── deployments/testnet.json    Live Testnet addresses, tx hashes and measured fees
+├── scripts/                    build.sh, demo.sh, secret-scan.sh
+└── docs/                       Decisions, design system, demo script, screenshots
+```
 
 ## Packages and Contracts
 
@@ -81,7 +135,7 @@ flowchart LR
 - `contracts/pooled-vault`: intentionally vulnerable pooled-bucket control contract showing freeze and clawback contagion side by side.
 - `apps/web`: Vite + React 19 + TypeScript web app with a dedicated landing page (`#/`), 3-asset Attack Lab (`#/lab`), guided My Pod desk with live SEP-40 health (`#/pod`), developer docs (`#/sdk`, also `#/docs`), and Vercel serverless Testnet faucet (`apps/web/api/faucet.ts`).
 
-## User Guide
+## Try it in the app
 
 1. **Overview (`#/`):** Compare `500.00 tTBILL` intact in Firebreak vs `300.00 tTBILL` pooled and launch either My Pod or Attack Lab.
 2. **Attack Lab (`#/lab`):** Toggle `tTBILL` (`Sac · FixedPar` 3-step replay + proof table), `tEUR` (`Sac · Reflector EUR/USD` multi-asset card), or `rwaXAU` (`OZ ERC-3643 · Reflector XAU/USD` 3-step replay with Pods #4 and #5).
@@ -89,6 +143,44 @@ flowchart LR
    - **Read-only (no wallet needed):** Pod #1 auto-loads on open. Switch to Pod #2 (`tTBILL Quarantined`), Pod #3 (`tEUR Reflector FX`), Pod #4 (`rwaXAU Active`), or Pod #5 (`rwaXAU Quarantined`).
    - **Interactive (Varial on Stellar Testnet):** Fund XLM via Friendbot, add trustlines for classic assets and mint `tTBILL`, `tEUR`, `rwaXAU` (auto-KYC + mint), or `tUSDC` via `/api/faucet`, register a custom Testnet SAC at 50% LTV (`75%` liquidation LTV), create and authorize your pod, send or receive classic Testnet tokens, and run `Deposit`, `Borrow`, `Repay` (`W...`), `Withdraw`, `Pin`, and `Reconcile`.
 4. **Docs (`#/sdk`):** Quickstart for `firebreak-sdk@0.2.0` Rust and `firebreak-client@0.2.1` TypeScript, live Testnet contract IDs and fees, the pod lifecycle, Coordinator and client reference, error codes, admin limits and the security model.
+
+## Use the SDK
+
+The [docs page](https://firebreak-hq.vercel.app/#/sdk) has the full reference. These two snippets are enough to start.
+
+**Rust, inside your Soroban lending contract.** Add `firebreak-sdk = "0.2.0"` to `Cargo.toml`, then route each borrower's collateral through their own pod:
+
+```rust
+use firebreak_sdk::FirebreakClient;
+
+let sdk = FirebreakClient::new(&env, coordinator_id);
+
+// One pod per borrower and asset (CAP-85 ExternalRef)
+let (loan_id, pod) = sdk.ensure_pod(&owner, &regulated_sac);
+sdk.deposit_to_pod(&owner, loan_id, amount);
+
+// Pick up any freeze, clawback or KYC change on this loan only
+let (delta, status) = sdk.reconcile(loan_id);
+if sdk.is_quarantined(loan_id) {
+    // stop lending against this loan; other borrowers are untouched
+}
+
+sdk.release_from_pod(&owner, loan_id, amount);
+```
+
+**TypeScript, from a frontend or backend.** Run `npm install firebreak-client`, then read a live Testnet loan with no signature:
+
+```ts
+import { FirebreakClient } from 'firebreak-client';
+
+const client = FirebreakClient.testnet('CAGI2EVQEIQ4N42UR25D3AVGIOWTCUXRZ63PEXQ3DVTACUQ6JPOC6PR2');
+
+const pos = await client.getPosition(2);    // status, collateral, clawed back, debt
+const health = await client.getHealth(2);   // SEP-40 price, max debt, healthy
+const repayTo = client.repaymentAddress(2); // CAP-84 W... address for this loan
+```
+
+Write calls return operations (`buildDepositOp`, `buildBorrowOp`, `buildReconcileOp` and others) that you sign and send with your wallet. `decodeFirebreakError` turns a failed call into one of the errors below.
 
 ## Live Testnet Deployment #4 (Protocol 30)
 
@@ -147,6 +239,38 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `659,810`, owner `
 | Partial freeze/forced transfer stays inside one OZ RWA pod | Pod #5 flips to `Quarantined` with `1.00 rwaXAU` clawed back ([tx](https://stellar.expert/explorer/testnet/tx/76e7684928e16c0637f24401664e38791ca710b98626035ae341f3e379b925f4)) | Pod #4 (`2.00 rwaXAU`) stays `Active` |
 | Stale/invalid SEP-40 quotes fail closed | `borrow`/`withdraw` return `#15` (stale) or `#16` (missing/zero) | `repay_via_muxed` and `reconcile` remain live while oracle is stale |
 
+## Admin powers
+
+The Coordinator admin is set once at `initialize`.
+
+- **The admin can** register assets and liquidators, authorize pending pods after KYC, and upgrade every unpinned pod in one transaction. That upgrade also needs a fresh, nonce-bound ML-DSA-44 signature.
+- **The admin can't** move collateral out of a pod directly. Only the Coordinator's deposit, withdraw, sweep and liquidate paths can release funds, and a direct call to a pod's `release` is refused.
+- **The admin can't** upgrade a pod its owner has pinned with `pin_to_wasm`, and nobody can pin someone else's pod.
+- **Open point:** `create_pod` doesn't require the owner's signature, so anyone can open an empty pod in someone else's name. Such a pod holds nothing until that owner deposits, and it can't take deposits until the admin authorizes it. Adding `owner.require_auth()` would close this and needs a redeploy.
+
+## Common errors
+
+| # | Error | What it means | Fix |
+| --- | --- | --- | --- |
+| 1 | `AlreadyInitialized` | `initialize` was called twice | Use the existing Coordinator |
+| 2 | `NotInitialized` | The Coordinator has no admin yet | Call `initialize` first |
+| 3 | `AssetNotRegistered` | The asset is not registered or is inactive | Admin calls `register_asset` |
+| 4 | `PodQuarantined` | The pod is Quarantined after a compliance event | Only sweep can move it now |
+| 5 | `PodNotAuthorized` | The pod is still PendingApproval | Admin calls `authorize_pod` after KYC |
+| 6 | `PodNotFound` | No pod exists for that loan ID | Check the loan ID |
+| 7 | `InvalidAmount` | Amount is zero, negative or above the balance | Send a positive amount within the balance |
+| 8 | `InsufficientCollateral` | The borrow or withdraw would break the LTV limit | Borrow less, repay first, or add collateral |
+| 9 | `InsufficientLiquidity` | The tUSDC cash pool cannot cover the borrow | Borrow less or wait for repayments |
+| 10 | `InvalidRepaymentAddress` | The W... address does not point at this Coordinator | Repay with `repaymentAddress(loanId)` |
+| 11 | `Unauthorized` | The caller is not the owner, admin or a registered liquidator | Sign with the right account |
+| 12 | `PodNotQuarantined` | `sweep_quarantined` was called on a healthy pod | Run `reconcile` first, or use `liquidate_undercollateralized` |
+| 13 | `InvalidLtv` | LTV settings are out of range | Set LTV above 0 and no higher than the liquidation LTV, which can't exceed 100% |
+| 14 | `InvalidNonce` | The fleet upgrade nonce is not the next one | Read the current nonce and sign the next one |
+| 15 | `StaleOraclePrice` | The SEP-40 price is older than `max_age_secs` | Retry once the oracle updates |
+| 16 | `InvalidOraclePrice` | The SEP-40 price is zero, negative or missing | Check the oracle feed for that asset |
+| 17 | `PositionHealthy` | Liquidation was tried on a healthy position | Nothing to do, the loan is safe |
+| 18 | `ArithmeticOverflow` | A checked calculation overflowed | Use smaller amounts |
+
 ## Limits
 
 - **Testnet only, unaudited:** Contracts have not undergone an external security audit. Do not deploy with real funds.
@@ -163,6 +287,36 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `659,810`, owner `
 - No governance DAO or multi-party MPC UI for the ML-DSA-44 upgrade key.
 - No ZK or privacy layer over pod positions.
 
+## Run it locally
+
+You need Node.js 22. The contracts also need Rust and `stellar-cli` `30.1.0` (see [Reproduce](#reproduce)).
+
+```bash
+npm --prefix packages/firebreak-client ci
+npm --prefix packages/firebreak-client run build
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
+```
+
+| Page | URL |
+| --- | --- |
+| Landing | `http://localhost:5173/#/` |
+| Attack Lab | `http://localhost:5173/#/lab` |
+| My Pod | `http://localhost:5173/#/pod` |
+| Docs | `http://localhost:5173/#/sdk` (also `#/docs`) |
+
+The pages read live Testnet state, so they work without any keys. The mint and authorize buttons call `/api/faucet`, which is a Vercel function. Run it with `vercel dev` and the variables below, or use the [live app](https://firebreak-hq.vercel.app) for those steps.
+
+## Environment variables
+
+Copy `.env.example` to `.env`. Use Testnet keys only. These are read by `apps/web/api/faucet.ts` and `scripts/demo.mjs`, and `scripts/demo.mjs` generates fresh keys for any that are unset.
+
+| Variable | Used for |
+| --- | --- |
+| `FIREBREAK_TESTNET_ADMIN_SECRET` | Coordinator admin: authorizes pods and registers custom Testnet assets |
+| `FIREBREAK_TESTNET_ISSUER_SECRET` | Issuer of the regulated test assets (`tTBILL`, `tEUR`, `rwaXAU`): mints, freezes and claws back |
+| `FIREBREAK_TESTNET_CASH_ISSUER_SECRET` | Issuer of `tUSDC`, the unrestricted cash asset |
+
 ## Reproduce
 
 Requires `stellar-cli` `30.1.0` and Node.js 22. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm` (9/9 workspace tests pass, including 64-scenario invariants and adversarial refusals). Build `firebreak-client` before its tests, because they import from its `dist/` output (5/5 pass).
@@ -177,3 +331,7 @@ npm --prefix packages/firebreak-client test
 npm --prefix apps/web run build
 bash scripts/demo.sh
 ```
+
+## License
+
+[MIT](LICENSE)
