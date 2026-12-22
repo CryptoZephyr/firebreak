@@ -21,8 +21,8 @@ Record as a single screen capture of `https://firebreak-hq.vercel.app` with Vari
   4. Click `Deposit`, `Borrow`, `Repay` (`W...` address), `Pin`, and `Reconcile`.
 - **Say:** "Anyone can inspect all five live Testnet pods and live Reflector USD health without a wallet, or run the full flow in the browser. A serverless Testnet faucet handles classic minting, ERC-3643 KYC plus mint, pod authorization, and custom SAC registration without exposing issuer keys."
 
-### 1:55 to 2:20 | SDK and architecture (`#/sdk`)
-- **Show:** Click `SDK`. Show the `firebreak-sdk@0.2.0` 5-call Rust snippet (crates.io), `firebreak-client@0.2.1` TypeScript snippet (npm), and the live Protocol 30 Deployment #4 table (`Coordinator`, `PooledVault`, `rwaXAU`, `IdentityVerifier`, Reflector Fiat FX Oracle, and measured stroop fees).
+### 1:55 to 2:20 | Docs and architecture (`#/sdk`)
+- **Show:** Click `Docs`. Use the Contents list to jump to Quickstart, then Testnet deployments. Show the `firebreak-sdk@0.2.0` 5-call Rust snippet (crates.io), `firebreak-client@0.2.1` TypeScript snippet (npm), and the live Protocol 30 Deployment #4 table (`Coordinator`, `PooledVault`, `rwaXAU`, `IdentityVerifier`, Reflector Fiat FX Oracle, and measured stroop fees).
 - **Say:** "Builders can plug Firebreak into any Soroban vault with five Rust calls from `firebreak-sdk` 0.2.0 on crates.io, or inspect positions, SEP-40 health, and CAP-84 W-address repayments from `firebreak-client` 0.2.1 on npm."
 
 ### 2:20 to 2:30 | Close

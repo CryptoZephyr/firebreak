@@ -182,7 +182,7 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
           </p>
           <div style={{ marginTop: 18 }}>
             <PushButton variant="cream" size="sm" onClick={onGoSdk}>
-              Read SDK Quickstart
+              Read the docs
             </PushButton>
           </div>
         </div>

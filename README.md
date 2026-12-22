@@ -79,7 +79,7 @@ flowchart LR
 - `contracts/firebreak-coordinator`: multi-asset dual-rail Coordinator (`Sac` + `OzRwa`) with SEP-40 valuation, fail-closed `borrow`/`withdraw`, `liquidate_undercollateralized`, fleet upgrades, and CAP-84 `W...` repayments.
 - `contracts/firebreak-oz-rwa` & `contracts/firebreak-oz-verifier`: OpenZeppelin `stellar-tokens` `0.8.0` ERC-3643 `rwaXAU` token and on-chain `IdentityVerifier`.
 - `contracts/pooled-vault`: intentionally vulnerable pooled-bucket control contract showing freeze and clawback contagion side by side.
-- `apps/web`: Vite + React 19 + TypeScript web app with a dedicated landing page (`#/`), 3-asset Attack Lab (`#/lab`), guided My Pod desk with live SEP-40 health (`#/pod`), SDK view (`#/sdk`), and Vercel serverless Testnet faucet (`apps/web/api/faucet.ts`).
+- `apps/web`: Vite + React 19 + TypeScript web app with a dedicated landing page (`#/`), 3-asset Attack Lab (`#/lab`), guided My Pod desk with live SEP-40 health (`#/pod`), developer docs (`#/sdk`, also `#/docs`), and Vercel serverless Testnet faucet (`apps/web/api/faucet.ts`).
 
 ## User Guide
 
@@ -88,7 +88,7 @@ flowchart LR
 3. **My Pod (`#/pod`):**
    - **Read-only (no wallet needed):** Pod #1 auto-loads on open. Switch to Pod #2 (`tTBILL Quarantined`), Pod #3 (`tEUR Reflector FX`), Pod #4 (`rwaXAU Active`), or Pod #5 (`rwaXAU Quarantined`).
    - **Interactive (Varial on Stellar Testnet):** Fund XLM via Friendbot, add trustlines for classic assets and mint `tTBILL`, `tEUR`, `rwaXAU` (auto-KYC + mint), or `tUSDC` via `/api/faucet`, register a custom Testnet SAC at 50% LTV (`75%` liquidation LTV), create and authorize your pod, send or receive classic Testnet tokens, and run `Deposit`, `Borrow`, `Repay` (`W...`), `Withdraw`, `Pin`, and `Reconcile`.
-4. **SDK (`#/sdk`):** Copy `firebreak-sdk@0.2.0` Rust and `firebreak-client@0.2.1` TypeScript snippets and inspect live Testnet contract IDs.
+4. **Docs (`#/sdk`):** Quickstart for `firebreak-sdk@0.2.0` Rust and `firebreak-client@0.2.1` TypeScript, live Testnet contract IDs and fees, the pod lifecycle, Coordinator and client reference, error codes, admin limits and the security model.
 
 ## Live Testnet Deployment #4 (Protocol 30)
 

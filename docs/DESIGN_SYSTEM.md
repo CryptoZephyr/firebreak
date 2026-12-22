@@ -92,10 +92,11 @@ All fonts are SIL Open Font License and bundled locally via `@fontsource` (zero 
 - Guided Steps 1 to 4 on the left: Connect Varial + Friendbot funding + MetaMask Pubnet-only check + live `rwaXAU` balance; Add Trustlines (classic SACs) + serverless `/api/faucet` Mint (`tTBILL`, `tEUR`, `rwaXAU` auto-KYC + mint, `tUSDC`) or `Use My Own SAC` (`register_asset` at 50% / 75% LTV) + `Send or receive Testnet tokens`; Create Pod (`PendingApproval`) + asset-matched Authorize Pod; and action rows for `Deposit`, `Borrow` (50% LTV / 75% liq threshold), `Repay` via `W...`, `Withdraw`, `Pin`, and `Reconcile`.
 - Sticky read-only inspector on the right auto-loading Pod #1 with quick switches for Pod #2 (`Quarantined`), Pod #3 (`tEUR`), Pod #4 (`rwaXAU Active`), Pod #5 (`rwaXAU Quarantined`), live SEP-40 USD health readout, and any numeric loan ID.
 
-### Surface 4: SDK (`#/sdk`)
+### Surface 4: Docs (`#/sdk`, nav label `Docs`)
 
-- Copyable 5-call Rust `firebreak-sdk@0.2.0` snippet (crates.io) and `firebreak-client@0.2.1` TypeScript snippet (npm).
-- Verified live Testnet Protocol 30 contract table (`Coordinator`, `PooledVault`, `tTBILL`, `tEUR`, `rwaXAU`, `IdentityVerifier`, `Reflector Fiat FX Oracle`, `tUSDC`, measured Horizon `fee_charged` stroops).
+- Three columns at 1100px and up: a sticky `Contents` list, one reading column of `slab-cream` sections, and sticky `Quick links`. Below 1100px they stack in that order.
+- Sections: Overview, Quickstart (Rust, TypeScript, no-code options with copy buttons), Testnet deployments with Stellar Expert links and measured fees, Pod lifecycle, Stellar mechanics, Coordinator reference, TypeScript client, Error codes, Admin powers and limits, Security model.
+- Contents entries scroll to sections instead of changing the URL hash, because the app routes on `#/...`.
 
 ### Simple Hero Footer (`--slab-violet` full-width band)
 

@@ -18,13 +18,16 @@ type TabId = 'home' | 'lab' | 'pod' | 'sdk';
 const NAV_TABS: { id: Exclude<TabId, 'home'>; label: string }[] = [
   { id: 'lab', label: 'Attack Lab' },
   { id: 'pod', label: 'My Pod' },
-  { id: 'sdk', label: 'SDK' },
+  { id: 'sdk', label: 'Docs' },
 ];
 
 const parseHashTab = (): TabId => {
   const hash = window.location.hash.replace(/^#\/?/, '');
   if (hash === 'lab' || hash === 'pod' || hash === 'sdk') {
     return hash;
+  }
+  if (hash === 'docs') {
+    return 'sdk';
   }
   return 'home';
 };
