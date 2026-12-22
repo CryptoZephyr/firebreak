@@ -165,12 +165,14 @@ Measured Horizon `fee_charged` (stroops): CAP-85 `create_pod` `659,810`, owner `
 
 ## Reproduce
 
-Requires `stellar-cli` `30.1.0` and Node.js 22. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm` (9/9 workspace tests pass, including 64-scenario invariants and adversarial refusals).
+Requires `stellar-cli` `30.1.0` and Node.js 22. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm` (9/9 workspace tests pass, including 64-scenario invariants and adversarial refusals). Build `firebreak-client` before its tests, because they import from its `dist/` output (5/5 pass).
 
 ```bash
 bash scripts/secret-scan.sh
 bash scripts/build.sh
 cargo test --workspace
+npm --prefix packages/firebreak-client ci
+npm --prefix packages/firebreak-client run build
 npm --prefix packages/firebreak-client test
 npm --prefix apps/web run build
 bash scripts/demo.sh

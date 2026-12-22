@@ -19,6 +19,7 @@ import {
   type TestnetAccountInfo,
   type WalletSession,
 } from '../lib/wallet';
+import { fetchPodCount } from '../lib/podCount';
 import { CopyIcon } from './Icons';
 import { PushButton } from './PushButton';
 import { StatusChip } from './StatusChip';
@@ -61,6 +62,8 @@ export function MyPodView({
   initialLoanId,
 }: MyPodViewProps) {
   const [loanInput, setLoanInput] = useState(initialLoanId || '2');
+  const [podCount, setPodCount] = useState<number | null>(null);
+
   const [selectedAsset, setSelectedAsset] = useState<'tTBILL' | 'tEUR' | 'rwaXAU' | 'custom'>('tTBILL');
   const [customSac, setCustomSac] = useState('');
   const [customSymbol, setCustomSymbol] = useState('CUSTOM');
@@ -75,6 +78,15 @@ export function MyPodView({
   const [txNotice, setTxNotice] = useState<{ label: string; hash: string } | null>(null);
 
   const [pos, setPos] = useState<PositionInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetchPodCount(manifest.contracts.coordinator).then((n) => {
+      if (live) setPodCount(n);
+    });
+    return () => {
+      live = false;
+    };
+  }, [pos?.loanId]);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [podVer, setPodVer] = useState<number | null>(null);
   const [metaMaskNotice, setMetaMaskNotice] = useState<string | null>(null);
@@ -927,7 +939,7 @@ export function MyPodView({
                 className="input"
                 value={loanInput}
                 onChange={(e) => setLoanInput(e.target.value)}
-                placeholder="Loan ID (1 to 5)"
+                placeholder={podCount ? `Loan ID (1 to ${podCount})` : 'Loan ID'}
               />
               <PushButton size="sm" variant="violet" disabled={loading} onClick={() => loadPosition()}>
                 {loading ? 'Loading...' : 'Load ID'}
