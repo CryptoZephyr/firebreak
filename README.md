@@ -77,17 +77,17 @@ One clawback, from freeze to your withdrawal:
 ```mermaid
 sequenceDiagram
   actor Issuer
-  participant P2 as Pod #2 (other borrower)
+  participant P2 as Other borrower's pod (loan 2)
   actor Anyone
   participant C as Coordinator
   actor L as Registered liquidator
-  participant P1 as Pod #1 (yours)
+  participant P1 as Your pod (loan 1)
   actor You
   Issuer->>P2: freeze, then claw back 400 tTBILL
   Anyone->>C: reconcile(2)
   C->>P2: read live balance and freeze state
   P2-->>C: 100 tTBILL left, frozen
-  C->>C: mark Pod #2 Quarantined, emit ClawbackAttributed
+  C->>C: mark loan 2 Quarantined, emit ClawbackAttributed
   Issuer->>P2: unfreeze so the remainder can move
   L->>C: sweep_quarantined(2)
   C->>P2: release remaining 100 tTBILL to liquidator
