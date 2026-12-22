@@ -253,8 +253,9 @@ export function SdkView() {
             <h2 className="docs-h2">Pod lifecycle</h2>
             <ul className="docs-list">
               <li>
-                <strong>PendingApproval.</strong> Set by <code>create_pod</code>. Deposits fail with error 5 until the issuer authorizes the pod
-                address and the admin calls <code>authorize_pod</code>.
+                <strong>PendingApproval.</strong> Set by <code>create_pod</code>. Deposits fail with error 5 until the issuer approves the pod
+                address. After that, a <code>reconcile</code> (anyone can call it) or the owner's first deposit makes it Active. The admin's
+                <code>authorize_pod</code> is a second way, and a pod it activates without issuer approval is quarantined on the next reconcile.
               </li>
               <li><strong>Active.</strong> Deposit, borrow, repay and withdraw work as normal. Every deposit runs a reconcile first.</li>
               <li>
@@ -352,8 +353,9 @@ export function SdkView() {
           <article id="admin" className="slab-cream docs-section">
             <h2 className="docs-h2">Admin powers and limits</h2>
             <ul className="docs-list">
-              <li><strong>Can.</strong> Register assets and liquidators, authorize pending pods, and upgrade unpinned pods with an ML-DSA-44 signature and the next nonce.</li>
+              <li><strong>Can.</strong> Register assets and liquidators, mark pending pods Active with <code>authorize_pod</code>, and upgrade unpinned pods with an ML-DSA-44 signature and the next nonce.</li>
               <li><strong>Can't.</strong> Move collateral out of a pod directly. Only the Coordinator's deposit, withdraw, sweep and liquidate paths can, and a direct call to a pod's release is rejected.</li>
+              <li><strong>Doesn't decide who gets in.</strong> The issuer does. Once the issuer approves a pod address, anyone can make that pod Active with <code>reconcile</code>.</li>
               <li><strong>Can't.</strong> Upgrade a pod its owner has pinned. Nobody can pin someone else's pod.</li>
               <li><strong>Note.</strong> <code>create_pod</code> doesn't require the owner's signature, so anyone can open an empty pod in someone else's name. It holds nothing until that owner deposits.</li>
             </ul>
