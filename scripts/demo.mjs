@@ -13,6 +13,7 @@ import {
   Networks,
   Operation,
   StrKey,
+  Transaction,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -54,6 +55,57 @@ async function fund(kp, label) {
   console.log(`  funded ${label}: ${kp.publicKey()}`);
 }
 
+// Testnet fees can jump far past the uint32 fee field of a plain
+// transaction. Those transactions go out inside a fee-bump transaction
+// (int64 fee), paid by a throwaway fee payer. Any account that runs short
+// is topped up by merging fresh Friendbot accounts into it.
+const UINT32_MAX = 4294967295n;
+const INCLUSION_FEE = 100000n;
+const BALANCE_MARGIN = 50n * SCALE;
+const feePayer = Keypair.random();
+const feeStats = { friendbotAccounts: 0, feeBumps: 0, stroopsCharged: 0n };
+
+function addFee(feeCharged) {
+  if (feeCharged != null) feeStats.stroopsCharged += BigInt(feeCharged);
+}
+
+async function nativeBalance(publicKey) {
+  try {
+    const acct = await horizon.loadAccount(publicKey);
+    const native = acct.balances.find((b) => b.asset_type === 'native');
+    return BigInt(Math.round(Number(native.balance) * 1e7));
+  } catch {
+    return null;
+  }
+}
+
+async function friendbot(kp) {
+  for (let i = 0; i < 5; i++) {
+    const res = await fetch(`${FRIENDBOT_URL}?addr=${encodeURIComponent(kp.publicKey())}`);
+    if (res.ok) {
+      feeStats.friendbotAccounts += 1;
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 3000 * (i + 1)));
+  }
+  throw new Error(`Friendbot failed for ${kp.publicKey()}`);
+}
+
+async function ensureBalance(kp, neededStroops, label) {
+  let balance = await nativeBalance(kp.publicKey());
+  if (balance === null) {
+    await friendbot(kp);
+    balance = await nativeBalance(kp.publicKey());
+  }
+  while (balance < neededStroops + BALANCE_MARGIN) {
+    const donor = Keypair.random();
+    await friendbot(donor);
+    const res = await sendClassic(donor, [Operation.accountMerge({ destination: kp.publicKey() })]);
+    console.log(`  topped up ${label} with a merged Friendbot account tx=${res.hash}`);
+    balance = await nativeBalance(kp.publicKey());
+  }
+}
+
 async function sendClassic(sourceKp, ops, memoText) {
   const account = await horizon.loadAccount(sourceKp.publicKey());
   const tb = new TransactionBuilder(account, {
@@ -66,6 +118,7 @@ async function sendClassic(sourceKp, ops, memoText) {
   tx.sign(sourceKp);
   const res = await horizon.submitTransaction(tx);
   const detail = await horizon.transactions().transaction(res.hash).call();
+  addFee(detail.fee_charged);
   return { hash: res.hash, feeCharged: detail.fee_charged, ledger: detail.ledger_attr };
 }
 
@@ -95,7 +148,7 @@ async function invoke(sourceKp, op, { allowFailure = false, label = 'invoke' } =
     networkPassphrase: NETWORK_PASSPHRASE,
   })
     .addOperation(op)
-    .setTimeout(60)
+    .setTimeout(300)
     .build();
 
   const sim = await server.simulateTransaction(rawTx);
@@ -107,14 +160,36 @@ async function invoke(sourceKp, op, { allowFailure = false, label = 'invoke' } =
   }
 
   const minResourceFee = sim.minResourceFee ?? null;
-  const prepared = rpc.assembleTransaction(rawTx, sim).build();
-  prepared.sign(sourceKp);
-  const sent = await server.sendTransaction(prepared);
+  const builder = rpc.assembleTransaction(rawTx, sim);
+  const resourceFee = BigInt(builder.sorobanData.resourceFee);
+  let sent;
+  if (INCLUSION_FEE + resourceFee <= UINT32_MAX) {
+    await ensureBalance(sourceKp, INCLUSION_FEE + resourceFee, label);
+    const prepared = builder.build();
+    prepared.sign(sourceKp);
+    sent = await server.sendTransaction(prepared);
+  } else {
+    // Build with a zero resource fee to get past the SDK's uint32 check,
+    // then put the real resource fee back into the envelope. The fee-bump
+    // wrapper pays inclusion plus the full resource fee.
+    builder.sorobanData.resourceFee = 0n;
+    const env = builder.build().toEnvelope();
+    env.value.tx.ext.value.resourceFee = resourceFee;
+    const inner = new Transaction(env, NETWORK_PASSPHRASE);
+    inner.sign(sourceKp);
+    await ensureBalance(feePayer, 2n * INCLUSION_FEE + resourceFee, 'fee payer');
+    const bump = TransactionBuilder.buildFeeBumpTransaction(feePayer, INCLUSION_FEE.toString(), inner, NETWORK_PASSPHRASE);
+    bump.sign(feePayer);
+    feeStats.feeBumps += 1;
+    console.log(`  ${label}: fee-bumped, resource fee ${Number(resourceFee) / 1e7} XLM`);
+    sent = await server.sendTransaction(bump);
+  }
   if (sent.status === 'ERROR') {
     throw new Error(`${label} sendTransaction error: ${JSON.stringify(sent.errorResult)}`);
   }
   const done = await waitForTx(sent.hash);
   const feeCharged = await getHorizonFee(sent.hash);
+  addFee(feeCharged);
   if (done.status === 'FAILED') {
     if (allowFailure) {
       return { ok: false, hash: sent.hash, feeCharged, minResourceFee, ledger: done.ledger };
@@ -910,6 +985,7 @@ async function main() {
   const outPath = path.join(outDir, 'testnet.json');
   fs.writeFileSync(outPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`Saved public deployment manifest to ${outPath}`);
+  console.log(`Fees: ${Number(feeStats.stroopsCharged) / 1e7} XLM charged, ${feeStats.feeBumps} fee-bumped transactions, ${feeStats.friendbotAccounts} extra Friendbot accounts`);
 }
 
 main().catch((err) => {
