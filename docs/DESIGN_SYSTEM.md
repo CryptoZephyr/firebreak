@@ -76,7 +76,7 @@ All fonts are SIL Open Font License and bundled locally via `@fontsource` (zero 
 
 ### Surface 1: Landing Overview (`#/`)
 
-- Asymmetric hero with plain value prop, primary `--accent-volt` `Launch Pod Desk` CTA, and secondary `Replay Freeze & Clawback` button.
+- Asymmetric hero with a problem-first headline, a 3-line Alice and Bob clawback story above the CTAs, primary `--accent-volt` `Watch the clawback replay` CTA, and secondary `Open live pods` button.
 - Right proof slab (`--slab-violet`): live Pod #1 readout (`500.00 tTBILL` intact vs `300.00 tTBILL` pooled control), `Active` chip (`#7BF0B8` dot), copyable Coordinator ID `CAGI2EVQ...6PR2`, and Stellar Expert link.
 - 3-step activation band (mentioning `tTBILL`, `tEUR`, and OZ ERC-3643 `rwaXAU`) and ledger-style Protocol 28 & 30 specification strip reading live bytes and fees from `deployments/testnet.json`.
 
