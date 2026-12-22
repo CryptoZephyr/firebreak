@@ -46,8 +46,8 @@ interface MyPodViewProps {
 }
 
 const PRESET_PODS = [
-  { id: '1', label: 'Pod #1 · Active', detail: 'tTBILL (Sac · FixedPar, v2)' },
-  { id: '2', label: 'Pod #2 · Frozen', detail: 'tTBILL (Sac · pinned v1, 400 clawed back)' },
+  { id: '2', label: "Pod #2 · Bob · Frozen", detail: 'tTBILL (Sac · pinned v1, 400 clawed back)' },
+  { id: '1', label: "Pod #1 · Alice · Active", detail: 'tTBILL (Sac · FixedPar, v2, paid out 500 in full)' },
   { id: '3', label: 'Pod #3 · tEUR', detail: 'tEUR (Sac · Reflector EUR/USD)' },
   { id: '4', label: 'Pod #4 · rwaXAU', detail: 'OZ ERC-3643 Active (Reflector XAU/USD)' },
   { id: '5', label: 'Pod #5 · rwaXAU Frozen', detail: 'OZ ERC-3643 Quarantined (forced_transfer)' },
@@ -60,7 +60,7 @@ export function MyPodView({
   onConnectWallet,
   initialLoanId,
 }: MyPodViewProps) {
-  const [loanInput, setLoanInput] = useState(initialLoanId || '1');
+  const [loanInput, setLoanInput] = useState(initialLoanId || '2');
   const [selectedAsset, setSelectedAsset] = useState<'tTBILL' | 'tEUR' | 'rwaXAU' | 'custom'>('tTBILL');
   const [customSac, setCustomSac] = useState('');
   const [customSymbol, setCustomSymbol] = useState('CUSTOM');
@@ -154,9 +154,9 @@ export function MyPodView({
     }
   };
 
-  // Auto-load initialLoanId (or Pod #1 by default) so the readout is immediately useful.
+  // Auto-load initialLoanId, or Bob's quarantined Pod #2 by default, so the first readout shows the clawback.
   useEffect(() => {
-    const targetId = initialLoanId && /^\d+$/.test(initialLoanId) ? initialLoanId : '1';
+    const targetId = initialLoanId && /^\d+$/.test(initialLoanId) ? initialLoanId : '2';
     void loadPosition(targetId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialLoanId]);
@@ -1043,9 +1043,9 @@ export function MyPodView({
                 </div>
                 <p className="slab-note" style={{ marginTop: 12, fontSize: 13 }}>
                   {pos.loanId.toString() === '1'
-                    ? 'Pod #1 shows 0.00 collateral because its 500.00 tTBILL was withdrawn intact after the Attack Lab test.'
+                    ? "Alice's pod. It reads 0.00 now because Alice already withdrew her full 500.00 tTBILL after Bob's clawback. That withdrawal is the proof."
                     : pos.loanId.toString() === '2'
-                      ? 'Pod #2 is pinned on v1, shows 400.00 tTBILL clawed back, and remains Quarantined after its residual 100.00 was swept (150.00 tUSDC FirstLossDeficit).'
+                      ? "Bob's pod. The issuer froze it and clawed back 400.00 tTBILL. It stays Quarantined, its residual 100.00 was swept, and the 150.00 tUSDC Firebreak couldn't recover is booked to Bob's loan only (FirstLossDeficit). Alice's Pod #1 was never touched."
                       : pos.loanId.toString() === '3'
                         ? 'Pod #3 holds 400.00 tEUR on the classic SAC rail, priced live via Reflector EUR/USD (14 decimals).'
                         : pos.loanId.toString() === '4'
@@ -1054,6 +1054,17 @@ export function MyPodView({
                             ? 'Pod #5 holds 1.00 residual rwaXAU after 1.00 was partially frozen and seized via forced_transfer, keeping Pod #5 Quarantined.'
                             : 'Live Soroban position read directly from the Coordinator and SEP-40 price feed on Stellar Testnet.'}
                 </p>
+                {pos.loanId.toString() === '1' && (
+                  <a
+                    href={`${EXPLORER_TX}${manifest.txHashes.aliceWithdrawIntact}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="link-on-slab"
+                    style={{ fontSize: 13 }}
+                  >
+                    Alice's 500.00 tTBILL withdrawal on Stellar Expert
+                  </a>
+                )}
               </div>
             ) : null}
           </article>

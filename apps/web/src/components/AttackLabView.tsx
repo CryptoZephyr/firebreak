@@ -15,6 +15,7 @@ const formatUsd14 = (raw: string) =>
 
 type AssetCode = 'tTBILL' | 'tEUR' | 'rwaXAU';
 type StepIndex = 1 | 2 | 3;
+type TbillStep = 0 | StepIndex;
 
 const ASSET_RAIL_LABEL: Record<AssetCode, string> = {
   tTBILL: 'Classic SAC · FixedPar',
@@ -23,7 +24,7 @@ const ASSET_RAIL_LABEL: Record<AssetCode, string> = {
 };
 
 const TBILL_STEPS: Record<
-  StepIndex,
+  TbillStep,
   {
     label: string;
     txHash: string;
@@ -37,38 +38,50 @@ const TBILL_STEPS: Record<
     deficit: string;
   }
 > = {
-  1: {
-    label: 'Freeze Pod #2',
-    txHash: manifest.txHashes.freezeBob,
+  0: {
+    label: 'Before',
+    txHash: manifest.txHashes.aliceDeposit,
     pooledBalance: '500.0000000',
     pooledBarPct: 100,
-    pooledNote: 'Pooled vault bricks withdrawals for every borrower in the pool (Error #11).',
+    pooledNote: 'Alice and Bob each deposited 500 tTBILL. The pooled vault holds all 1,000 in one shared balance.',
     pod1Balance: '500.0000000',
-    firebreakNote: 'Pod #1 stays Active and withdrawable.',
+    firebreakNote: "Alice's 500 sits in Pod #1 and Bob's 500 in Pod #2, two separate contract addresses.",
+    pod2Clawed: '0.0000000',
+    pod2Status: 'Active',
+    deficit: '0.0000000',
+  },
+  1: {
+    label: 'Issuer freezes Bob',
+    txHash: manifest.txHashes.freezeBob,
+    pooledBalance: '0.0000000',
+    pooledBarPct: 0,
+    pooledNote: "Freezing Bob freezes the shared vault address, so Alice can't withdraw anything either (Error #11).",
+    pod1Balance: '500.0000000',
+    firebreakNote: "Only Bob's pod is frozen. Alice's Pod #1 stays Active and withdrawable.",
     pod2Clawed: '0.0000000',
     pod2Status: 'Quarantined',
     deficit: '0.0000000',
   },
   2: {
-    label: 'Clawback 400',
+    label: 'Issuer claws back 400',
     txHash: manifest.txHashes.clawbackBob,
     pooledBalance: '300.0000000',
     pooledBarPct: 60,
-    pooledNote: 'Issuer clawback drains the shared bucket while the pool is frozen.',
+    pooledNote: "The clawback is taken from the shared balance (1,000 to 600), so Alice's share shrinks to 300.",
     pod1Balance: '500.0000000',
-    firebreakNote: 'Shortfall attributed strictly to Pod #2.',
+    firebreakNote: "The 400 comes out of Bob's pod only. Alice's 500 is untouched.",
     pod2Clawed: '400.0000000',
     pod2Status: 'Quarantined',
     deficit: '0.0000000',
   },
   3: {
-    label: 'Pod #1 Withdraws',
+    label: 'Alice withdraws',
     txHash: manifest.txHashes.aliceWithdrawIntact,
     pooledBalance: '300.0000000',
     pooledBarPct: 60,
-    pooledNote: '40% socialized loss (-200.0000000) forced onto the unaffected borrower.',
+    pooledNote: 'Alice did nothing wrong and still loses 200 (40%) to Bob\'s clawback.',
     pod1Balance: '500.0000000',
-    firebreakNote: 'Full 500 withdrawn intact from upgraded v2 Pod #1.',
+    firebreakNote: 'Alice withdraws the full 500 from Pod #1.',
     pod2Clawed: '400.0000000',
     pod2Status: 'Quarantined',
     deficit: '150.0000000',
@@ -142,11 +155,12 @@ export function AttackLabView({
   onInspectPod?: (loanId: string) => void;
 }) {
   const [asset, setAsset] = useState<AssetCode>('tTBILL');
-  const [step, setStep] = useState<StepIndex>(3);
+  const [step, setStep] = useState<TbillStep>(0);
+  const [rwaStep, setRwaStep] = useState<StepIndex>(1);
   const [copied, setCopied] = useState<string | null>(null);
 
   const tbillInfo = TBILL_STEPS[step];
-  const rwaInfo = RWA_STEPS[step];
+  const rwaInfo = RWA_STEPS[rwaStep];
   const xauPriceUsd = Number(manifest.checks.rwaXauHealthOraclePrice) / 1e14;
   const xauPod4ValueUsd = (xauPriceUsd * 2).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -176,13 +190,15 @@ export function AttackLabView({
       <div className="page-head">
         <div>
           <p className="kicker">Attack Lab · {ASSET_RAIL_LABEL[asset]}</p>
-          <h1 className="page-title">Compare pooled vs. segregated custody.</h1>
+          <h1 className="page-title">
+            {asset === 'tTBILL' ? 'Bob gets clawed back. What does Alice lose?' : 'Compare pooled vs. segregated custody.'}
+          </h1>
           <p className="page-lead">
             {asset === 'rwaXAU'
               ? 'Step through OpenZeppelin ERC-3643 partial token freeze and forced_transfer executed against Pod #5 on Testnet, priced live via Reflector XAU/USD.'
               : asset === 'tEUR'
                 ? 'Inspect the multi-asset classic SAC rail for tEUR priced via Reflector EUR/USD. The freeze and clawback control replay runs on tTBILL.'
-                : 'Step through the live freeze and 400-unit clawback executed against Pod #2, then inspect each transaction hash on Stellar Expert.'}
+                : 'Alice and Bob each lock 500 tTBILL. The issuer freezes Bob and claws back 400. Click through each step to see what Alice gets back from a shared pool versus her own Firebreak pod. Every step links to the real Testnet transaction.'}
           </p>
         </div>
 
@@ -202,8 +218,8 @@ export function AttackLabView({
 
       {asset === 'tTBILL' && (
         <>
-          <div className="step-strip" role="group" aria-label="Replay steps">
-            {([1, 2, 3] as StepIndex[]).map((n) => (
+          <div className="step-strip step-strip-4" role="group" aria-label="Replay steps">
+            {([0, 1, 2, 3] as TbillStep[]).map((n) => (
               <motion.button
                 key={n}
                 type="button"
@@ -221,26 +237,30 @@ export function AttackLabView({
           <div className="desk-grid">
             <article className="slab-cream lab-panel">
               <div className="slab-top-row">
-                <span className="kicker">Pooled Vault Control</span>
-                <span className="chip chip-quarantined">
-                  <WarningTriangle size={12} />
-                  {step === 1 ? 'Frozen #11' : 'Pool Exposed'}
-                </span>
+                <span className="kicker">Shared pool (control contract)</span>
+                {step === 0 ? (
+                  <span className="chip chip-active">Normal</span>
+                ) : (
+                  <span className="chip chip-quarantined">
+                    <WarningTriangle size={12} />
+                    {step === 1 ? 'Frozen #11' : 'Pool Exposed'}
+                  </span>
+                )}
               </div>
               <div className="row-kv" style={{ marginTop: 10 }}>
-                <strong>Unaffected borrower withdraws</strong>
+                <strong>{step === 1 ? 'Alice can withdraw' : 'Alice gets back'}</strong>
                 <span
                   className="num"
                   style={{
-                    color: step === 1 ? 'var(--ink)' : 'var(--quarantined-fg)',
+                    color: step === 0 ? 'var(--ink)' : 'var(--quarantined-fg)',
                     fontWeight: 600,
                   }}
                 >
-                  {tbillInfo.pooledBalance} tTBILL
+                  {step === 1 ? '0 (blocked)' : `${tbillInfo.pooledBalance} tTBILL`}
                 </span>
               </div>
               <div className="bar-track" aria-hidden="true">
-                <div className="bar-fill-loss" style={{ width: `${tbillInfo.pooledBarPct}%` }} />
+                <div className={step === 0 ? 'bar-fill-safe' : 'bar-fill-loss'} style={{ width: `${tbillInfo.pooledBarPct}%` }} />
               </div>
               <p className="panel-note">{tbillInfo.pooledNote}</p>
 
@@ -258,11 +278,11 @@ export function AttackLabView({
 
             <article className="slab-violet lab-panel">
               <div className="slab-top-row">
-                <span className="kicker kicker-on-slab">Firebreak Segregated Pods</span>
+                <span className="kicker kicker-on-slab">Firebreak pods (one per borrower)</span>
                 <StatusChip status="Active" onSlab />
               </div>
               <div className="row-kv" style={{ marginTop: 10 }}>
-                <strong>Pod #{manifest.pods.aliceTBILL.loanId} withdraws</strong>
+                <strong>{step === 1 ? 'Alice can withdraw' : 'Alice gets back'} (Pod #{manifest.pods.aliceTBILL.loanId})</strong>
                 <span className="num" style={{ color: 'var(--active-on-slab)', fontWeight: 600 }}>
                   {tbillInfo.pod1Balance} tTBILL
                 </span>
@@ -275,7 +295,7 @@ export function AttackLabView({
               <div className="quarantine-inset">
                 <div style={{ display: 'grid', gap: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 14 }}>Pod #{manifest.pods.bobTBILL.loanId}</strong>
+                    <strong style={{ fontSize: 14 }}>Bob (Pod #{manifest.pods.bobTBILL.loanId})</strong>
                     <StatusChip status={tbillInfo.pod2Status} onSlab />
                   </div>
                   <span className="mono" style={{ fontSize: 12, color: 'var(--on-slab-muted)' }}>
@@ -291,9 +311,14 @@ export function AttackLabView({
                   </div>
                 </div>
               </div>
+              {step === 3 && (
+                <p className="slab-note" style={{ marginTop: 8, fontSize: 13 }}>
+                  The 150.00 tUSDC Bob's remaining collateral can't cover is issuer risk the lender prices in. Firebreak records it against Bob's loan only and never spreads it to Alice.
+                </p>
+              )}
 
               <div className="receipt-bar">
-                <span>Step {step}: {tbillInfo.label}</span>
+                <span>{step === 0 ? 'Before: Alice deposits 500' : `Step ${step}: ${tbillInfo.label}`}</span>
                 <a
                   href={`${EXPLORER_TX}${tbillInfo.txHash}`}
                   target="_blank"
@@ -306,10 +331,10 @@ export function AttackLabView({
 
               <div className="pod-actions" style={{ marginTop: 12 }}>
                 <PushButton size="sm" variant="outline-light" onClick={() => inspectPod(manifest.pods.aliceTBILL.loanId)}>
-                  Inspect Pod #{manifest.pods.aliceTBILL.loanId}
+                  Inspect Alice's pod
                 </PushButton>
                 <PushButton size="sm" variant="outline-light" onClick={() => inspectPod(manifest.pods.bobTBILL.loanId)}>
-                  Inspect Pod #{manifest.pods.bobTBILL.loanId}
+                  Inspect Bob's pod
                 </PushButton>
               </div>
             </article>
@@ -434,8 +459,8 @@ export function AttackLabView({
                 type="button"
                 whileTap={{ x: 2, y: 2, boxShadow: '1px 1px 0 #171124' }}
                 transition={{ type: 'spring', stiffness: 520, damping: 28 }}
-                className={`step-btn ${step === n ? 'is-current' : ''}`}
-                onClick={() => setStep(n)}
+                className={`step-btn ${rwaStep === n ? 'is-current' : ''}`}
+                onClick={() => setRwaStep(n)}
               >
                 <span className="step-num">{n}</span>
                 <span>{RWA_STEPS[n].label}</span>
@@ -529,7 +554,7 @@ export function AttackLabView({
               </div>
 
               <div className="receipt-bar">
-                <span>Step {step}: {rwaInfo.label}</span>
+                <span>Step {rwaStep}: {rwaInfo.label}</span>
                 <a
                   href={`${EXPLORER_TX}${rwaInfo.txHash}`}
                   target="_blank"

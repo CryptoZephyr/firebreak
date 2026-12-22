@@ -13,21 +13,27 @@ interface LandingViewProps {
   onGoSdk: () => void;
 }
 
+const STORY_STEPS = [
+  { step: '1', text: 'Alice and Bob each lock 500 tTBILL as collateral for a loan.' },
+  { step: '2', text: 'The issuer freezes Bob and claws back 400 tTBILL.' },
+  { step: '3', text: 'In a shared pool, Alice gets back 300. In a Firebreak pod, Alice gets back all 500.' },
+];
+
 const ACTIVATION_STEPS = [
   {
     step: '1',
-    title: 'Connect Varial on Testnet',
-    detail: 'Link the Varial extension to sign Soroban transactions. Keys never leave your browser.',
+    title: 'Watch the clawback replay',
+    detail: 'Step through the real Testnet freeze and clawback, pooled vault next to Firebreak pods. No wallet needed.',
   },
   {
     step: '2',
-    title: 'Create or inspect a pod',
-    detail: 'Deploy a segregated pod for tTBILL, tEUR, or OZ ERC-3643 rwaXAU, or query live on-chain positions without a wallet.',
+    title: 'Inspect the live pods',
+    detail: "Open Bob's quarantined pod with the 400 clawback on record, and Alice's pod that paid her out in full, read straight from Testnet.",
   },
   {
     step: '3',
-    title: 'Verify on Stellar Expert',
-    detail: 'Every deposit, pin, repayment, and reconcile returns a Testnet transaction hash you can audit.',
+    title: 'Run your own pod',
+    detail: 'Connect Varial on Testnet to create a pod, deposit, borrow, and repay. Every action returns a transaction hash you can audit.',
   },
 ];
 
@@ -72,20 +78,35 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
     <div className="landing-stack">
       <section className="landing-hero" aria-label="Firebreak overview">
         <div className="landing-hero-copy">
-          <p className="kicker">Stellar Testnet · Protocol 28 & 30</p>
-          <h1 className="hero-title">Segregated custody for regulated Stellar assets.</h1>
+          <p className="kicker">Firebreak · RWA lending on Stellar Testnet</p>
+          <h1 className="hero-title">One frozen borrower shouldn't cost everyone else.</h1>
           <p className="hero-lead">
-            97.8% of $1.16B in classic Stellar RWAs carry clawback flags. Put each borrower in a dedicated Soroban pod so an issuer freeze or clawback stays inside one loan instead of draining the whole lending pool.
+            Regulated Stellar assets can be frozen or clawed back by their issuer. In a shared lending pool, one clawback hits every borrower. Firebreak gives each borrower their own Soroban pod, so the loss stays on one loan.
           </p>
 
+          <ol className="story-list" aria-label="What happens in a clawback">
+            {STORY_STEPS.map((item) => (
+              <li key={item.step} className="story-item">
+                <span className="step-num">{item.step}</span>
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ol>
+
           <div className="pod-actions">
-            <PushButton variant="volt" onClick={onGoMyPod}>
-              Launch Pod Desk
+            <PushButton variant="volt" onClick={onGoLab}>
+              Watch the clawback replay
             </PushButton>
-            <PushButton variant="cream" onClick={onGoLab}>
-              Replay Freeze & Clawback
+            <PushButton variant="cream" onClick={onGoMyPod}>
+              Open live pods
             </PushButton>
           </div>
+          <p className="hero-footnote">
+            97.8% of the $1.16B in RWAs issued as classic Stellar assets have clawback enabled.{' '}
+            <a href="https://www.redstone.finance/research/next-phase-rwa-stellar-2026/" target="_blank" rel="noreferrer">
+              Source: RedStone, Oct 2026
+            </a>
+          </p>
         </div>
 
         <aside className="slab-violet landing-proof-slab" aria-label="Live Testnet proof summary">
@@ -96,16 +117,16 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
 
           <div className="pod-balance mono">500.00 tTBILL</div>
           <p className="slab-note">
-            Withdrawn intact on Testnet after Pod #{manifest.pods.bobTBILL.loanId} was frozen and clawed back for 400.00 tTBILL.
+            Alice's pod. Withdrawn intact on Testnet after Bob's pod (Pod #{manifest.pods.bobTBILL.loanId}) was frozen and clawed back for 400.00 tTBILL.
           </p>
 
           <div className="proof-split">
             <div className="proof-row">
-              <span>Pooled vault control</span>
+              <span>Shared pool: Alice gets back</span>
               <span className="num proof-loss">300.00 tTBILL</span>
             </div>
             <div className="proof-row">
-              <span>Firebreak Pod #{manifest.pods.aliceTBILL.loanId}</span>
+              <span>Firebreak pod: Alice gets back</span>
               <span className="num proof-safe">500.00 tTBILL</span>
             </div>
           </div>
@@ -134,9 +155,9 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
 
       <section className="activation-band" aria-label="How to get started">
         <div className="section-head">
-          <h2 className="section-title">From first visit to verified pod</h2>
+          <h2 className="section-title">See it, check it, then run it</h2>
           <p className="section-sub">
-            You can inspect live pods immediately or sign transactions with Varial on Testnet.
+            The first two steps need no wallet. Step 3 signs real Testnet transactions with Varial.
           </p>
         </div>
 
@@ -155,7 +176,7 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
 
       <section className="spec-band" aria-label="Protocol primitives and measured fees">
         <div className="spec-intro">
-          <h2 className="section-title">Built on three Stellar upgrades</h2>
+          <h2 className="section-title">How it's built: three Stellar upgrades</h2>
           <p className="section-sub">
             Fees below come directly from the deployed Testnet run on soroban-testnet.stellar.org.
           </p>
