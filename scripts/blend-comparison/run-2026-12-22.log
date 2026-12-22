@@ -1,0 +1,140 @@
+❗️  Overwriting identity 'cmp_issuer'
+✅ Key saved with alias cmp_issuer in "/root/.config/stellar/identity/cmp_issuer.toml"
+✅ Account cmp_issuer funded on "Test SDF Network ; September 2015"
+❗️  Overwriting identity 'cmp_admin'
+✅ Key saved with alias cmp_admin in "/root/.config/stellar/identity/cmp_admin.toml"
+✅ Account cmp_admin funded on "Test SDF Network ; September 2015"
+❗️  Overwriting identity 'cmp_you'
+✅ Key saved with alias cmp_you in "/root/.config/stellar/identity/cmp_you.toml"
+✅ Account cmp_you funded on "Test SDF Network ; September 2015"
+❗️  Overwriting identity 'cmp_other'
+✅ Key saved with alias cmp_other in "/root/.config/stellar/identity/cmp_other.toml"
+✅ Account cmp_other funded on "Test SDF Network ; September 2015"
+ℹ️  Signing transaction: 22ca1d88d822424fbb0108c238e96bc853500d2232aaf12bd4b679b617831c70
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: a7b73c516c418bd28fc14be89bd840e6a1d6df01ad20a364abae127ddb424a71
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/a7b73c516c418bd28fc14be89bd840e6a1d6df01ad20a364abae127ddb424a71
+🔗 https://lab.stellar.org/r/testnet/contract/CC22PTY4JSP7YW4OEYDNUCFOH6KA2MKG2BLY7KX2ZKSNJXKSWJWAQPEN
+✅ Deployed!
+ℹ️  Signing transaction: 1e364750234b401ff7bf273692697ef8e470c217f721ac00d57b8f567a24eb17
+ℹ️  Signing transaction: bce581412c8517bd559cc1a7b7db174d253726aed53c8f1788f8d9222252ecea
+ℹ️  Signing transaction: e9c38a14e76fd93b596d43eb5fd693fab7839ac1f9e47d65de5b2522ce6383cf
+ℹ️  Signing transaction: d65b412005c61e4e6923ef2199f158e46b41903aa8e50241257cbdb3f281b2c8
+ℹ️  Signing transaction: c5da3555011757e6ac5a8c1748edc2774c678e739949e5981173bb3dea4dea40
+ℹ️  Signing transaction: 1beaefa747b5355998e94ea8c37a4bbcd8cb75ca1c951cc08c0baa0ae29da99a
+asset FBX8297 SAC CC22PTY4JSP7YW4OEYDNUCFOH6KA2MKG2BLY7KX2ZKSNJXKSWJWAQPEN
+ℹ️  Uploading contract WASM…
+ℹ️  Skipping install because wasm already installed
+ℹ️  Deploying contract using wasm hash 66c0b87b5eb481be594175d59e66ec9a9ac8945be0fec4e09f6c28bf7a1708be
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 0fe9da9c733430875eacf7ca460278856db4674ed8bd67f4b2dc6476faaa13e4
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/0fe9da9c733430875eacf7ca460278856db4674ed8bd67f4b2dc6476faaa13e4
+🔗 https://lab.stellar.org/r/testnet/contract/CDHKYADOTJXM3JITWTD3RA3ZXIQQ5F5H2VPS5QBD7WHT66FWMFSCCN4K
+✅ Deployed!
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 05ccd2afc8e49ee3d3216261056bc9091ccb9417f4696f34ae64d0089e6c9259
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/05ccd2afc8e49ee3d3216261056bc9091ccb9417f4696f34ae64d0089e6c9259
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: c5864894a670baba48d307c5877ab93cb33ead2a4df3d22263b6d904850bb14c
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/c5864894a670baba48d307c5877ab93cb33ead2a4df3d22263b6d904850bb14c
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: e7e640dc9ca484860623a61af55447a2f12450ec73cd0c7c51f65e383a0ae7b7
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/e7e640dc9ca484860623a61af55447a2f12450ec73cd0c7c51f65e383a0ae7b7
+📅 CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6 - Success - Event: [{"symbol":"deploy"}] = {"address":"CCQH6QYKHBWU5KYZFSXPVK7DQCR3DPPAO775JM7GNVXGQLX7FN66UDAQ"}
+blend pool CCQH6QYKHBWU5KYZFSXPVK7DQCR3DPPAO775JM7GNVXGQLX7FN66UDAQ oracle CDHKYADOTJXM3JITWTD3RA3ZXIQQ5F5H2VPS5QBD7WHT66FWMFSCCN4K
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: d7b98eb0f94eaa3d0cb9608e20b445d854b07290fc758dbb1980973763d58452
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/d7b98eb0f94eaa3d0cb9608e20b445d854b07290fc758dbb1980973763d58452
+📅 CCQH6QYKHBWU5KYZFSXPVK7DQCR3DPPAO775JM7GNVXGQLX7FN66UDAQ - Success - Event: [{"symbol":"queue_set_reserve"},{"address":"GD2IEZFLFVEMSTSFSXTO2SLTOWLNEZVV5XBJ53ZHPOR4HOK44KJOXV4N"}] = {"vec":[{"address":"CC22PTY4JSP7YW4OEYDNUCFOH6KA2MKG2BLY7KX2ZKSNJXKSWJWAQPEN"},{"map":[{"key":{"symbol":"c_factor"},"val":{"u32":9000000}},{"key":{"symbol":"decimals"},"val":{"u32":7}},{"key":{"symbol":"enabled"},"val":{"bool":true}},{"key":{"symbol":"index"},"val":{"u32":0}},{"key":{"symbol":"l_factor"},"val":{"u32":9000000}},{"key":{"symbol":"max_util"},"val":{"u32":9500000}},{"key":{"symbol":"r_base"},"val":{"u32":100000}},{"key":{"symbol":"r_one"},"val":{"u32":500000}},{"key":{"symbol":"r_three"},"val":{"u32":15000000}},{"key":{"symbol":"r_two"},"val":{"u32":5000000}},{"key":{"symbol":"reactivity"},"val":{"u32":20}},{"key":{"symbol":"supply_cap"},"val":{"i128":"1000000000000000"}},{"key":{"symbol":"util"},"val":{"u32":5000000}}]}]}
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 47efee0db672885a9e662a1064d0c93fcdd0253420a6378c39513460581cd546
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/47efee0db672885a9e662a1064d0c93fcdd0253420a6378c39513460581cd546
+📅 CCQH6QYKHBWU5KYZFSXPVK7DQCR3DPPAO775JM7GNVXGQLX7FN66UDAQ - Success - Event: [{"symbol":"set_reserve"}] = {"vec":[{"address":"CC22PTY4JSP7YW4OEYDNUCFOH6KA2MKG2BLY7KX2ZKSNJXKSWJWAQPEN"},{"u32":0}]}
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 21ce9bc6b714d0212a7bc0a7452b916c81cfb9f6b56c94b97b4d71065764581c
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/21ce9bc6b714d0212a7bc0a7452b916c81cfb9f6b56c94b97b4d71065764581c
+📅 CCQH6QYKHBWU5KYZFSXPVK7DQCR3DPPAO775JM7GNVXGQLX7FN66UDAQ - Success - Event: [{"symbol":"set_status"},{"address":"GD2IEZFLFVEMSTSFSXTO2SLTOWLNEZVV5XBJ53ZHPOR4HOK44KJOXV4N"}] = {"u32":3}
+== blend: you supply 500 before the issuer authorizes the pool (expect refusal)
+❌ error: transaction simulation failed: HostError: Error(Contract, #11)
+== issuer authorizes the pool
+🔗 https://stellar.expert/explorer/testnet/tx/0245a493f88ec5f4c5e3a06cb56a121a6e120906f10b5029652239a1d167dce8
+== blend: you supply 500
+🔗 https://stellar.expert/explorer/testnet/tx/fd74db6b9210284f80a6733938ef9d5b48bc74cdca657f9007c549b09a580d75
+{"collateral":{"0":"5000000000"},"liabilities":{},"supply":{}}
+== blend: other borrower supplies 500
+🔗 https://stellar.expert/explorer/testnet/tx/8e47f7d3daac297c5246fd84237e69b64ce910fab78c7f7551f5930aca1dac2f
+{"collateral":{"0":"5000000000"},"liabilities":{},"supply":{}}
+== issuer freezes the pool (it can't target one borrower)
+🔗 https://stellar.expert/explorer/testnet/tx/540117d4394bb280936e6613d15243a82d20dc825fe65e864a9897919928ec93
+== blend: you withdraw 500 while frozen (expect refusal)
+❌ error: transaction simulation failed: HostError: Error(Contract, #11)
+== issuer claws back 400 from the pool
+🔗 https://stellar.expert/explorer/testnet/tx/8046ffb63836162974f2a7b4adb1deaef7e31dfc97b2758ad6cbba165231d020
+== issuer unfreezes the pool
+🔗 https://stellar.expert/explorer/testnet/tx/47684be77c4b27775ae527ec3d3bc1f307b13e66cdec3a6f9b59c863b5edd59e
+== blend: other borrower withdraws 500
+🔗 https://stellar.expert/explorer/testnet/tx/ab525e36cb8beb7e7bafd52ff0cfb481a56bb4bd0d7a1b91aaa960a28ec3bac2
+{"collateral":{},"liabilities":{},"supply":{}}
+== blend: you withdraw 500 (expect refusal)
+❌ error: transaction simulation failed: HostError: Error(Contract, #10)
+== blend: you withdraw the 100 left
+🔗 https://stellar.expert/explorer/testnet/tx/cf7d4786b297de4f0a80f3e63dc012af186da65550f8fcb8968e3a21cd488c99
+{"collateral":{"0":"4000000000"},"liabilities":{},"supply":{}}
+== blend: your recorded collateral
+{"collateral":{"0":"4000000000"},"liabilities":{},"supply":{}}
+{"ok":true,"action":"register_asset","alreadyRegistered":false,"asset":"CC22PTY4JSP7YW4OEYDNUCFOH6KA2MKG2BLY7KX2ZKSNJXKSWJWAQPEN","symbol":"FBX8297","ltvBps":5000,"liquidationLtvBps":7500,"txHash":"67de39e3f478819b5983d31f10e8ecfe5754c94d53fc3670ad434bbe270d1671"}
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: f69f119be69b108a33fe891f7c23c578417acc314ce1bcc17453c18880b0c61f
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/f69f119be69b108a33fe891f7c23c578417acc314ce1bcc17453c18880b0c61f
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: e061dae38fae271d781078bcbdf190741554d8df4edccbb1ae94e5ec4dac697d
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/e061dae38fae271d781078bcbdf190741554d8df4edccbb1ae94e5ec4dac697d
+your pod: loan 15 CBG576AK4HYSG42AMTSRSMH46ZWMMS7LDPFQWFJ5ATDKX4WAVTYLTVRD / other pod: loan 16 CACU35BGHCIKLVA3ZB4BLLELZG36Z4ANSP7WH3GCUWYO2TRU4VOEJMLW
+== issuer authorizes pod CBG576AK4HYSG42AMTSRSMH46ZWMMS7LDPFQWFJ5ATDKX4WAVTYLTVRD
+🔗 https://stellar.expert/explorer/testnet/tx/6f5d4fb6cd794d73ab487a5cab17ba8caf94b40677b9c353e0d2f82a7e37b880
+== issuer authorizes pod CACU35BGHCIKLVA3ZB4BLLELZG36Z4ANSP7WH3GCUWYO2TRU4VOEJMLW
+🔗 https://stellar.expert/explorer/testnet/tx/29e6fa4da516a29bfafbdd28a73102c7a29f0c70d938993d45e8eacc0c458dcd
+== reconcile your pod (to Active)
+🔗 https://stellar.expert/explorer/testnet/tx/2205fe05f6e9116fe9db58659bb54681d72aaad035c8255cfab9712a471776aa
+["0",1]
+== reconcile other pod (to Active)
+🔗 https://stellar.expert/explorer/testnet/tx/e5867c3fac1da1afcdd12c1fb008f6870d88c0ccb70476009568b94ab563e860
+["0",1]
+== firebreak: you deposit 500
+🔗 https://stellar.expert/explorer/testnet/tx/a5386b88b753620877cd1cb8ad1978f4adcc4f94629ebc7561d74f889f42d390
+null
+== firebreak: other borrower deposits 500
+🔗 https://stellar.expert/explorer/testnet/tx/70d926bf08a78386ab0df8b98ecbfea71438f18833cc51b219dee63869b66c5b
+null
+== issuer freezes only the other borrower's pod
+🔗 https://stellar.expert/explorer/testnet/tx/5aaa315affdf5ecb33d1a99411e3e22812190e8305c772db7bbdb3c7296b8f26
+== issuer claws back 400 from that pod
+🔗 https://stellar.expert/explorer/testnet/tx/81d164f8a0531e31382351b2e06040bde365ff90624c06ac749a4ad41a956461
+== reconcile the other pod (to Quarantined)
+🔗 https://stellar.expert/explorer/testnet/tx/68d31f3af5c489dd89cfe76d437fced1c928331e927993a88db0dcb0c2d1bada
+["4000000000",2]
+== firebreak: you withdraw 500
+🔗 https://stellar.expert/explorer/testnet/tx/75345254aa6715313e9e9c84d0b1ddb11c7adf7d4072b4a406f06a8aad64e8a2
+null
+== firebreak: other borrower withdraws 100 (expect refusal, pod quarantined)
+❌ error: transaction simulation failed: HostError: Error(Contract, #4)

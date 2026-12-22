@@ -39,6 +39,8 @@ You and another borrower each deposit `500.00 tTBILL` and draw `tUSDC` against i
 
 **Who covers the `150.00` deficit?** No custody design can stop an issuer from seizing collateral. That loss is issuer risk the lender prices in, the same way a TradFi repo lender carries the risk of a regulator seizing collateral. Firebreak's job is to keep the loss on the frozen borrower's loan alone. It attributes the shortfall on-chain with a `ClawbackAttributed` event (loan ID, owner, pod, amount), books the uncovered debt to `FirstLossDeficit` under that loan, and never spills it onto you.
 
+**The same clawback against a Blend pool.** We ran this scenario on Stellar Testnet against a Blend v2 lending pool, using Blend's unmodified code on a pool we deployed, with our own asset, our own oracle price and us as admin. In the pool, the issuer could only freeze or claw back the whole pool. The other borrower withdrew all `500` first and you got back `100`. In Firebreak, the same clawback stayed on the other borrower's pod and you withdrew all `500`. Borrowing wasn't tested. This is a risk of pooling clawback-enabled assets in any shared balance, not a flaw in Blend. Every transaction is in [docs/BLEND_COMPARISON.md](docs/BLEND_COMPARISON.md).
+
 The same isolation applies to OpenZeppelin ERC-3643 tokens (`rwaXAU`). Freezing and running `forced_transfer` on `1.00 rwaXAU` in `Pod #5` quarantines only `Pod #5` while `Pod #4` (`2.00 rwaXAU`) stays `Active`.
 
 ## Five Stellar ecosystem primitives
