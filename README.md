@@ -6,7 +6,7 @@
 
 Firebreak gives every borrower their own Soroban custody pod for regulated Stellar assets. When an issuer freezes or claws back one borrower's collateral, only that loan is hit, and everyone else in the lending pool keeps their collateral and can still withdraw. It's also a toolkit for developers building on Stellar: the `firebreak-sdk` Rust crate and the `firebreak-client` TypeScript package let your own Soroban lending or vault app give each borrower a pod. It runs on Stellar Testnet (Protocol 30), has no token and never pools collateral.
 
-[Open the app](https://firebreak-hq.vercel.app) · [Watch the clawback replay](https://firebreak-hq.vercel.app/#/lab) · [Read the docs](https://firebreak-hq.vercel.app/#/sdk) · [Rust SDK](https://crates.io/crates/firebreak-sdk) · [TypeScript client](https://www.npmjs.com/package/firebreak-client)
+[Watch the video (3:15)](https://youtu.be/hwR_ZoOBUCk) · [Open the app](https://firebreak-hq.vercel.app) · [Watch the clawback replay](https://firebreak-hq.vercel.app/#/lab) · [Read the docs](https://firebreak-hq.vercel.app/#/sdk) · [Rust SDK](https://crates.io/crates/firebreak-sdk) · [TypeScript client](https://www.npmjs.com/package/firebreak-client)
 
 ### For judges
 
