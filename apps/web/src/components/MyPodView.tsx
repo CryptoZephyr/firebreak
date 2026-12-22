@@ -383,7 +383,7 @@ export function MyPodView({
           return;
         }
         await runSignedAction(
-          'Pin to Immutable Wasm',
+          'Pin pod code',
           () => client.buildPinToWasmOp(pos.pod, manifest.contracts.podV1WasmHash),
           id,
         );
@@ -881,11 +881,11 @@ export function MyPodView({
 
               <div className="action-row">
                 <div>
-                  <strong>Pin to immutable Wasm</strong>
-                  <span className="flow-sub">Owner-only opt-out that locks this pod against fleet upgrades.</span>
+                  <strong>Pin this pod's code</strong>
+                  <span className="flow-sub">Keeps your pod on its current code version, so admin fleet upgrades skip it. Only you can pin it or change the pin later.</span>
                 </div>
                 <PushButton size="sm" variant="cream" disabled={!walletFunded || !pos || !isPodOwner || busyAction !== null} onClick={() => handleAction('pin')}>
-                  {busyAction === 'Pin to Immutable Wasm' ? 'Signing...' : 'Pin'}
+                  {busyAction === 'Pin pod code' ? 'Signing...' : 'Pin'}
                 </PushButton>
               </div>
 
