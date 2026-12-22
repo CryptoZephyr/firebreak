@@ -22,7 +22,7 @@ Project notes: [Decisions](docs/DECISIONS.md) · [Design system](docs/DESIGN_SYS
 
 ## Problem
 
-[RedStone's October 16, 2026 data](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) shows 97.8% of the $1.16B in RWAs issued as classic Stellar assets carry clawback flags (`AUTH_CLAWBACK_ENABLED`). Real-world assets on Stellar as a whole [passed $6B on December 17, 2026](https://stellar.org/blog/foundation-news/stellar-2026-year-in-review). OpenZeppelin's Soroban token docs explicitly warn that over a pooled Stellar Asset Contract (SAC) balance, one issuer freeze or clawback hits every holder sharing that contract address at once.
+[RedStone's October 16, 2026 data](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/) shows 97.8% of the $1.16B in RWAs issued as classic Stellar assets carry clawback flags (`AUTH_CLAWBACK_ENABLED`). Real-world assets on Stellar as a whole [passed $6B on December 17, 2026](https://stellar.org/blog/foundation-news/stellar-2026-year-in-review). When a pool holds these tokens at one address, one issuer freeze or clawback hits everyone sharing it. We [reproduced this on Testnet](docs/BLEND_COMPARISON.md).
 
 In DeFi lending, pooling multiple borrowers' regulated collateral in one vault creates two compounding failures: a single compliance flag bricks withdrawals for healthy borrowers (`Error #11`), and a silent `clawback` or ERC-3643 `forced_transfer` drains the shared bucket with no native on-chain borrower attribution.
 
