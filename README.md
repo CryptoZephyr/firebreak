@@ -141,8 +141,28 @@ firebreak/
 2. **Attack Lab (`#/lab`):** Toggle `tTBILL` (`Sac · FixedPar` 3-step replay + proof table), `tEUR` (`Sac · Reflector EUR/USD` multi-asset card), or `rwaXAU` (`OZ ERC-3643 · Reflector XAU/USD` 3-step replay with Pods #4 and #5).
 3. **My Pod (`#/pod`):**
    - **Read-only (no wallet needed):** Pod #1 auto-loads on open. Switch to Pod #2 (`tTBILL Quarantined`), Pod #3 (`tEUR Reflector FX`), Pod #4 (`rwaXAU Active`), or Pod #5 (`rwaXAU Quarantined`).
-   - **Interactive (Varial on Stellar Testnet):** Fund XLM via Friendbot, add trustlines for classic assets and mint `tTBILL`, `tEUR`, `rwaXAU` (auto-KYC + mint), or `tUSDC` via `/api/faucet`, register a custom Testnet SAC at 50% LTV (`75%` liquidation LTV), create and authorize your pod, send or receive classic Testnet tokens, and run `Deposit`, `Borrow`, `Repay` (`W...`), `Withdraw`, `Pin`, and `Reconcile`.
+   - **Interactive (Varial on Stellar Testnet):** Run your own pod end to end, from funding to repay and reconcile. Every step is explained in the [walkthrough](#walkthrough-your-own-pod-on-my-pod) below.
 4. **Docs (`#/sdk`):** Quickstart for `firebreak-sdk@0.2.0` Rust and `firebreak-client@0.2.1` TypeScript, live Testnet contract IDs and fees, the pod lifecycle, Coordinator and client reference, error codes, admin limits and the security model.
+
+## Walkthrough: your own pod on My Pod
+
+This is every step on the My Pod page (`#/pod`), in plain terms. You need the Varial wallet on Stellar Testnet. Everything uses free Testnet tokens.
+
+**What a pod is.** A pod is a small contract created for one loan. It holds only that loan's collateral, and the Coordinator keeps that loan's debt separately against the same loan ID. If the issuer freezes or claws back tokens in someone else's pod, your pod's balance can't be touched.
+
+1. **Connect.** Press Connect Varial. The app reads your address and checks whether your account exists on Testnet yet.
+2. **Fund with Friendbot.** A new Testnet account doesn't exist until it holds XLM. Friendbot sends you free Testnet XLM to pay fees.
+3. **Add trustlines.** On Stellar you must opt in before you can hold a classic asset. You sign one transaction that adds trustlines for `tTBILL`, `tEUR` and `tUSDC`. `rwaXAU` is an OpenZeppelin token contract rather than a classic asset, so it needs no trustline.
+4. **Mint test tokens.** The faucet server sends you tokens using its Testnet issuer keys, so nothing pops up in your wallet. For `tTBILL` and `tEUR` it also marks your trustline as authorized, because those are regulated assets. For `rwaXAU` it first marks your address as KYC-verified in the `IdentityVerifier` contract, then mints to you.
+5. **Create your pod.** You sign `create_pod` for the asset you chose. The Coordinator deploys your pod and gives it a loan ID. The pod starts as `PendingApproval`, so it can't take deposits yet.
+6. **Authorize your pod.** The faucet server does this for you, so there's no wallet popup. The issuer approves your pod address to hold the asset (a trustline authorization for `tTBILL` and `tEUR`, a KYC mark in `IdentityVerifier` for `rwaXAU`), then the Coordinator admin calls `authorize_pod`. Your pod is now `Active`.
+7. **Deposit.** You move collateral from your wallet into your pod.
+8. **Borrow.** You draw `tUSDC` from the shared cash pool. Your total debt can be at most 50% of your collateral's live USD value (the LTV limit). `tTBILL` is priced at $1, while `tEUR` and `rwaXAU` use live Reflector prices. Above 75% the loan can be liquidated.
+9. **Repay.** You send `tUSDC` back through `repay_via_muxed`. The payment goes to your loan's own `W...` address, a muxed address that carries your loan ID, so the Coordinator credits the right loan. A plain transfer to the Coordinator is refused with error #10.
+10. **Withdraw.** You take collateral back out of your pod. If you still owe `tUSDC`, you can only withdraw down to what keeps you within the LTV limit, and withdrawing pauses if the price feed is stale.
+11. **Pin your pod (optional).** You sign `pin_to_wasm` to fix your pod to one known code version. After that, admin fleet upgrades no longer change your pod. Only you can pin your pod, and only you can change its version later.
+12. **Reconcile.** You sign `reconcile` for a loan, and anyone can do this for any loan. It is a real on-chain call. The Coordinator compares the pod's live balance and freeze status with its records, and only writes when something changed. A frozen or clawed-back pod becomes `Quarantined` and the shortfall is recorded against that loan. An approved pod still marked `PendingApproval` becomes `Active`. If nothing changed, it stores nothing new and you only pay the network fee, about 0.0006 XLM in our Testnet runs.
+13. **Send.** You can send classic test tokens from your wallet to any Stellar address. The recipient must already have a trustline for that asset, and for `tTBILL` and `tEUR` the issuer must have authorized it, or the payment is refused. To pay down a loan, use Repay instead so the payment reaches the right loan.
 
 ## Use the SDK
 
