@@ -16,7 +16,7 @@ No wallet or install is needed for the first two steps.
 2. **Inspect the live pods:** [firebreak-hq.vercel.app/#/pod](https://firebreak-hq.vercel.app/#/pod). It opens on Pod #2, the frozen borrower, shown as `Quarantined` with `400 tTBILL` clawed back. Switch to Pod #1, the other borrower: it is still `Active` and reads `0.00` because its owner already withdrew the full `500 tTBILL`, with a link to that withdrawal. Both are read live from the Coordinator.
 3. **Check the headline transaction:** [Pod #1 withdraws `500.00 tTBILL` intact](https://stellar.expert/explorer/testnet/tx/b751752e115a6345919728ea62328a7b056e7bb88613a8b3c50109fee70cc2dd) after the [`400 tTBILL` clawback from Pod #2](https://stellar.expert/explorer/testnet/tx/017c198325f901868f84dce53caae09475acb467f2606531870ec81a3f1ae09a).
 4. **See the same clawback hit a lending pool:** we ran it against a pool on Blend's unmodified v2 code. There you got back `100` of your `500`, while in Firebreak you kept all `500`. Every transaction is in [docs/BLEND_COMPARISON.md](docs/BLEND_COMPARISON.md). Caveat: it's a pool we deployed, with our asset and our oracle price, and borrowing wasn't tested.
-5. **Rerun it yourself:** `bash scripts/demo.sh` deploys fresh contracts on Testnet and replays the whole scenario, printing every transaction hash. It needs the tools listed in [Reproduce](#reproduce). Testnet fees can jump, so `demo.sh` sends any transaction over the normal fee limit as a fee bump, paid from free Friendbot accounts. A full run on Dec 22, 2026 passed and cost about 13,349 Testnet XLM. If a run fails, the [recorded transactions](#key-explorer-transactions-stellar-expert-testnet) from our run show the key steps.
+5. **Rerun it yourself:** `bash scripts/demo.sh` deploys fresh contracts on Testnet and replays the whole scenario, printing every transaction hash. It needs the tools listed in [How to run](#how-to-run). Testnet fees can jump, so `demo.sh` sends any transaction over the normal fee limit as a fee bump, paid from free Friendbot accounts. A full run on Dec 22, 2026 passed and cost about 13,349 Testnet XLM. If a run fails, the [recorded transactions](#key-explorer-transactions-stellar-expert-testnet) from our run show the key steps.
 
 Project notes: [Decisions](docs/DECISIONS.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Demo script](docs/DEMO_SCRIPT.md)
 
@@ -323,7 +323,7 @@ The Coordinator admin is set once at `initialize`.
 
 ## Run it locally
 
-You need Node.js 22. The contracts also need Rust and `stellar-cli` `30.1.0` (see [Reproduce](#reproduce)).
+You need Node.js 22. The contracts also need Rust and `stellar-cli` `30.1.0` (see [How to run](#how-to-run)).
 
 ```bash
 npm --prefix packages/firebreak-client ci
@@ -351,7 +351,7 @@ Copy `.env.example` to `.env`. Use Testnet keys only. These are read by `apps/we
 | `FIREBREAK_TESTNET_ISSUER_SECRET` | Issuer of the regulated test assets (`tTBILL`, `tEUR`, `rwaXAU`): mints, freezes and claws back |
 | `FIREBREAK_TESTNET_CASH_ISSUER_SECRET` | Issuer of `tUSDC`, the unrestricted cash asset |
 
-## Reproduce
+## How to run
 
 Requires `stellar-cli` `30.1.0` and Node.js 22. Run `scripts/build.sh` before `cargo test --workspace` because coordinator tests load `target/wasm32v1-none/v1/firebreak_pod.wasm` (9/9 workspace tests pass, including 64-scenario invariants and adversarial refusals). Build `firebreak-client` before its tests, because they import from its `dist/` output (5/5 pass).
 
