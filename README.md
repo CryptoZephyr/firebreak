@@ -13,7 +13,7 @@ Firebreak gives every borrower their own Soroban custody pod for regulated Stell
 No wallet or install is needed for the first two steps.
 
 1. **Watch the clawback replay:** [firebreak-hq.vercel.app/#/lab](https://firebreak-hq.vercel.app/#/lab). Click the three steps in order: the issuer freezes another borrower, claws back `400 tTBILL`, then you withdraw. You'll see the shared pool pay you back `300` while your Firebreak pod returns all `500`, and each step links to its real Testnet transaction.
-2. **Inspect the live pods:** [firebreak-hq.vercel.app/#/pod](https://firebreak-hq.vercel.app/#/pod). It opens on Pod #2, the frozen borrower, shown as `Quarantined` with `400 tTBILL` clawed back. Switch to Pod #1 to see the other borrower still `Active` with all `500 tTBILL`. These are read live from the Coordinator.
+2. **Inspect the live pods:** [firebreak-hq.vercel.app/#/pod](https://firebreak-hq.vercel.app/#/pod). It opens on Pod #2, the frozen borrower, shown as `Quarantined` with `400 tTBILL` clawed back. Switch to Pod #1, the other borrower: it is still `Active` and reads `0.00` because its owner already withdrew the full `500 tTBILL`, with a link to that withdrawal. Both are read live from the Coordinator.
 3. **Check the headline transaction:** [Pod #1 withdraws `500.00 tTBILL` intact](https://stellar.expert/explorer/testnet/tx/b751752e115a6345919728ea62328a7b056e7bb88613a8b3c50109fee70cc2dd) after the [`400 tTBILL` clawback from Pod #2](https://stellar.expert/explorer/testnet/tx/017c198325f901868f84dce53caae09475acb467f2606531870ec81a3f1ae09a).
 4. **Rerun it yourself:** `bash scripts/demo.sh` deploys fresh contracts on Testnet and replays the whole scenario, printing every transaction hash. It needs the tools listed in [Reproduce](#reproduce).
 
@@ -149,7 +149,7 @@ firebreak/
 1. **Overview (`#/`):** Compare `500.00 tTBILL` intact in Firebreak vs `300.00 tTBILL` pooled and launch either My Pod or Attack Lab.
 2. **Attack Lab (`#/lab`):** Toggle `tTBILL` (`Sac · FixedPar` 3-step replay + proof table), `tEUR` (`Sac · Reflector EUR/USD` multi-asset card), or `rwaXAU` (`OZ ERC-3643 · Reflector XAU/USD` 3-step replay with Pods #4 and #5).
 3. **My Pod (`#/pod`):**
-   - **Read-only (no wallet needed):** Pod #1 auto-loads on open. Switch to Pod #2 (`tTBILL Quarantined`), Pod #3 (`tEUR Reflector FX`), Pod #4 (`rwaXAU Active`), or Pod #5 (`rwaXAU Quarantined`).
+   - **Read-only (no wallet needed):** Pod #2 (`tTBILL Quarantined`) loads on open. Switch to Pod #1 (`tTBILL Active`, already withdrew `500`), Pod #3 (`tEUR Reflector FX`), Pod #4 (`rwaXAU Active`), or Pod #5 (`rwaXAU Quarantined`).
    - **Interactive (Varial on Stellar Testnet):** Run your own pod end to end, from funding to repay and reconcile. Every step is explained in the [walkthrough](#walkthrough-your-own-pod-on-my-pod) below.
 4. **Docs (`#/sdk`):** Quickstart for `firebreak-sdk@0.2.0` Rust and `firebreak-client@0.2.1` TypeScript, live Testnet contract IDs and fees, the pod lifecycle, Coordinator and client reference, error codes, admin limits and the security model.
 
