@@ -43,21 +43,21 @@ const TBILL_STEPS: Record<
     txHash: manifest.txHashes.aliceDeposit,
     pooledBalance: '500.0000000',
     pooledBarPct: 100,
-    pooledNote: 'Alice and Bob each deposited 500 tTBILL. The pooled vault holds all 1,000 in one shared balance.',
+    pooledNote: 'You and another borrower each deposit 500 tTBILL. The pooled vault holds all 1,000 in one shared balance.',
     pod1Balance: '500.0000000',
-    firebreakNote: "Alice's 500 sits in Pod #1 and Bob's 500 in Pod #2, two separate contract addresses.",
+    firebreakNote: "Your 500 sits in Pod #1 and the other borrower's 500 in Pod #2, two separate contract addresses.",
     pod2Clawed: '0.0000000',
     pod2Status: 'Active',
     deficit: '0.0000000',
   },
   1: {
-    label: 'Issuer freezes Bob',
+    label: 'Issuer freezes another borrower',
     txHash: manifest.txHashes.freezeBob,
     pooledBalance: '0.0000000',
     pooledBarPct: 0,
-    pooledNote: "Freezing Bob freezes the shared vault address, so Alice can't withdraw anything either (Error #11).",
+    pooledNote: "Freezing the other borrower freezes the shared vault address, so you can't withdraw anything either (Error #11).",
     pod1Balance: '500.0000000',
-    firebreakNote: "Only Bob's pod is frozen. Alice's Pod #1 stays Active and withdrawable.",
+    firebreakNote: "Only their pod is frozen. Your Pod #1 stays Active and withdrawable.",
     pod2Clawed: '0.0000000',
     pod2Status: 'Quarantined',
     deficit: '0.0000000',
@@ -67,21 +67,21 @@ const TBILL_STEPS: Record<
     txHash: manifest.txHashes.clawbackBob,
     pooledBalance: '300.0000000',
     pooledBarPct: 60,
-    pooledNote: "The clawback is taken from the shared balance (1,000 to 600), so Alice's share shrinks to 300.",
+    pooledNote: "The clawback is taken from the shared balance (1,000 to 600), so your share shrinks to 300.",
     pod1Balance: '500.0000000',
-    firebreakNote: "The 400 comes out of Bob's pod only. Alice's 500 is untouched.",
+    firebreakNote: "The 400 comes out of their pod only. Your 500 is untouched.",
     pod2Clawed: '400.0000000',
     pod2Status: 'Quarantined',
     deficit: '0.0000000',
   },
   3: {
-    label: 'Alice withdraws',
+    label: 'You withdraw',
     txHash: manifest.txHashes.aliceWithdrawIntact,
     pooledBalance: '300.0000000',
     pooledBarPct: 60,
-    pooledNote: 'Alice did nothing wrong and still loses 200 (40%) to Bob\'s clawback.',
+    pooledNote: 'You did nothing wrong and still lose 200 (40%) to someone else\'s clawback.',
     pod1Balance: '500.0000000',
-    firebreakNote: 'Alice withdraws the full 500 from Pod #1.',
+    firebreakNote: 'You withdraw the full 500 from Pod #1.',
     pod2Clawed: '400.0000000',
     pod2Status: 'Quarantined',
     deficit: '150.0000000',
@@ -191,14 +191,14 @@ export function AttackLabView({
         <div>
           <p className="kicker">Attack Lab · {ASSET_RAIL_LABEL[asset]}</p>
           <h1 className="page-title">
-            {asset === 'tTBILL' ? 'Bob gets clawed back. What does Alice lose?' : 'Compare pooled vs. segregated custody.'}
+            {asset === 'tTBILL' ? 'Another borrower gets clawed back. What do you lose?' : 'Compare pooled vs. segregated custody.'}
           </h1>
           <p className="page-lead">
             {asset === 'rwaXAU'
               ? 'Step through OpenZeppelin ERC-3643 partial token freeze and forced_transfer executed against Pod #5 on Testnet, priced live via Reflector XAU/USD.'
               : asset === 'tEUR'
                 ? 'Inspect the multi-asset classic SAC rail for tEUR priced via Reflector EUR/USD. The freeze and clawback control replay runs on tTBILL.'
-                : 'Alice and Bob each lock 500 tTBILL. The issuer freezes Bob and claws back 400. Click through each step to see what Alice gets back from a shared pool versus her own Firebreak pod. Every step links to the real Testnet transaction.'}
+                : 'You and another borrower each lock 500 tTBILL. The issuer freezes the other borrower and claws back 400. Click through each step to see what you get back from a shared pool versus your own Firebreak pod. Every step links to the real Testnet transaction.'}
           </p>
         </div>
 
@@ -248,7 +248,7 @@ export function AttackLabView({
                 )}
               </div>
               <div className="row-kv" style={{ marginTop: 10 }}>
-                <strong>{step === 1 ? 'Alice can withdraw' : 'Alice gets back'}</strong>
+                <strong>{step === 1 ? 'You can withdraw' : 'You get back'}</strong>
                 <span
                   className="num"
                   style={{
@@ -282,7 +282,7 @@ export function AttackLabView({
                 <StatusChip status="Active" onSlab />
               </div>
               <div className="row-kv" style={{ marginTop: 10 }}>
-                <strong>{step === 1 ? 'Alice can withdraw' : 'Alice gets back'} (Pod #{manifest.pods.aliceTBILL.loanId})</strong>
+                <strong>{step === 1 ? 'You can withdraw' : 'You get back'} (Pod #{manifest.pods.aliceTBILL.loanId})</strong>
                 <span className="num" style={{ color: 'var(--active-on-slab)', fontWeight: 600 }}>
                   {tbillInfo.pod1Balance} tTBILL
                 </span>
@@ -295,7 +295,7 @@ export function AttackLabView({
               <div className="quarantine-inset">
                 <div style={{ display: 'grid', gap: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 14 }}>Bob (Pod #{manifest.pods.bobTBILL.loanId})</strong>
+                    <strong style={{ fontSize: 14 }}>Other borrower (Pod #{manifest.pods.bobTBILL.loanId})</strong>
                     <StatusChip status={tbillInfo.pod2Status} onSlab />
                   </div>
                   <span className="mono" style={{ fontSize: 12, color: 'var(--on-slab-muted)' }}>
@@ -313,12 +313,12 @@ export function AttackLabView({
               </div>
               {step === 3 && (
                 <p className="slab-note" style={{ marginTop: 8, fontSize: 13 }}>
-                  The 150.00 tUSDC Bob's remaining collateral can't cover is issuer risk the lender prices in. Firebreak records it against Bob's loan only and never spreads it to Alice.
+                  The 150.00 tUSDC the frozen borrower's remaining collateral can't cover is issuer risk the lender prices in. Firebreak keeps it on the frozen borrower's loan only and never spreads it to you.
                 </p>
               )}
 
               <div className="receipt-bar">
-                <span>{step === 0 ? 'Before: Alice deposits 500' : `Step ${step}: ${tbillInfo.label}`}</span>
+                <span>{step === 0 ? 'Before: you deposit 500' : `Step ${step}: ${tbillInfo.label}`}</span>
                 <a
                   href={`${EXPLORER_TX}${tbillInfo.txHash}`}
                   target="_blank"
@@ -331,10 +331,10 @@ export function AttackLabView({
 
               <div className="pod-actions" style={{ marginTop: 12 }}>
                 <PushButton size="sm" variant="outline-light" onClick={() => inspectPod(manifest.pods.aliceTBILL.loanId)}>
-                  Inspect Alice's pod
+                  Inspect your pod
                 </PushButton>
                 <PushButton size="sm" variant="outline-light" onClick={() => inspectPod(manifest.pods.bobTBILL.loanId)}>
-                  Inspect Bob's pod
+                  Inspect the frozen pod
                 </PushButton>
               </div>
             </article>

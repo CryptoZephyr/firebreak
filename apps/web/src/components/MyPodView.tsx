@@ -47,8 +47,8 @@ interface MyPodViewProps {
 }
 
 const PRESET_PODS = [
-  { id: '2', label: "Pod #2 · Bob · Frozen", detail: 'tTBILL (Sac · pinned v1, 400 clawed back)' },
-  { id: '1', label: "Pod #1 · Alice · Active", detail: 'tTBILL (Sac · FixedPar, v2, paid out 500 in full)' },
+  { id: '2', label: "Pod #2 · Frozen borrower", detail: 'tTBILL (Sac · pinned v1, 400 clawed back)' },
+  { id: '1', label: "Pod #1 · Innocent borrower · Active", detail: 'tTBILL (Sac · FixedPar, v2, paid out 500 in full)' },
   { id: '3', label: 'Pod #3 · tEUR', detail: 'tEUR (Sac · Reflector EUR/USD)' },
   { id: '4', label: 'Pod #4 · rwaXAU', detail: 'OZ ERC-3643 Active (Reflector XAU/USD)' },
   { id: '5', label: 'Pod #5 · rwaXAU Frozen', detail: 'OZ ERC-3643 Quarantined (forced_transfer)' },
@@ -166,7 +166,7 @@ export function MyPodView({
     }
   };
 
-  // Auto-load initialLoanId, or Bob's quarantined Pod #2 by default, so the first readout shows the clawback.
+  // Auto-load initialLoanId, or the frozen borrower's quarantined Pod #2 by default, so the first readout shows the clawback.
   useEffect(() => {
     const targetId = initialLoanId && /^\d+$/.test(initialLoanId) ? initialLoanId : '2';
     void loadPosition(targetId);
@@ -1055,9 +1055,9 @@ export function MyPodView({
                 </div>
                 <p className="slab-note" style={{ marginTop: 12, fontSize: 13 }}>
                   {pos.loanId.toString() === '1'
-                    ? "Alice's pod. It reads 0.00 now because Alice already withdrew her full 500.00 tTBILL after Bob's clawback. That withdrawal is the proof."
+                    ? "The innocent borrower's pod. It reads 0.00 now because its owner already withdrew the full 500.00 tTBILL after the other borrower was clawed back. That withdrawal is the proof."
                     : pos.loanId.toString() === '2'
-                      ? "Bob's pod. The issuer froze it and clawed back 400.00 tTBILL. It stays Quarantined, its residual 100.00 was swept, and the 150.00 tUSDC Firebreak couldn't recover is booked to Bob's loan only (FirstLossDeficit). Alice's Pod #1 was never touched."
+                      ? "The frozen borrower's pod. The issuer froze it and clawed back 400.00 tTBILL. It stays Quarantined, its residual 100.00 was swept, and the 150.00 tUSDC Firebreak couldn't recover stays on this loan only (FirstLossDeficit). Pod #1 was never touched."
                       : pos.loanId.toString() === '3'
                         ? 'Pod #3 holds 400.00 tEUR on the classic SAC rail, priced live via Reflector EUR/USD (14 decimals).'
                         : pos.loanId.toString() === '4'
@@ -1074,7 +1074,7 @@ export function MyPodView({
                     className="link-on-slab"
                     style={{ fontSize: 13 }}
                   >
-                    Alice's 500.00 tTBILL withdrawal on Stellar Expert
+                    The full 500.00 tTBILL withdrawal on Stellar Expert
                   </a>
                 )}
               </div>

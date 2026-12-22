@@ -14,9 +14,9 @@ interface LandingViewProps {
 }
 
 const STORY_STEPS = [
-  { step: '1', text: 'Alice and Bob each lock 500 tTBILL as collateral for a loan.' },
-  { step: '2', text: 'The issuer freezes Bob and claws back 400 tTBILL.' },
-  { step: '3', text: 'In a shared pool, Alice gets back 300. In a Firebreak pod, Alice gets back all 500.' },
+  { step: '1', text: 'You and another borrower each lock 500 tTBILL as loan collateral.' },
+  { step: '2', text: 'The issuer freezes the other borrower and claws back 400 tTBILL.' },
+  { step: '3', text: 'In a shared pool, you get back 300. In your own Firebreak pod, you keep all 500.' },
 ];
 
 const ACTIVATION_STEPS = [
@@ -28,7 +28,7 @@ const ACTIVATION_STEPS = [
   {
     step: '2',
     title: 'Inspect the live pods',
-    detail: "Open Bob's quarantined pod with the 400 clawback on record, and Alice's pod that paid her out in full, read straight from Testnet.",
+    detail: "Open the frozen borrower's quarantined pod with the 400 clawback on record, and the pod that paid out in full, read straight from Testnet.",
   },
   {
     step: '3',
@@ -117,16 +117,16 @@ export function LandingView({ onGoMyPod, onGoLab, onGoSdk }: LandingViewProps) {
 
           <div className="pod-balance mono">500.00 tTBILL</div>
           <p className="slab-note">
-            Alice's pod. Withdrawn intact on Testnet after Bob's pod (Pod #{manifest.pods.bobTBILL.loanId}) was frozen and clawed back for 400.00 tTBILL.
+            Your pod. Withdrawn intact on Testnet after another borrower's pod (Pod #{manifest.pods.bobTBILL.loanId}) was frozen and clawed back for 400.00 tTBILL.
           </p>
 
           <div className="proof-split">
             <div className="proof-row">
-              <span>Shared pool: Alice gets back</span>
+              <span>Shared pool: you get back</span>
               <span className="num proof-loss">300.00 tTBILL</span>
             </div>
             <div className="proof-row">
-              <span>Firebreak pod: Alice gets back</span>
+              <span>Firebreak pod: you get back</span>
               <span className="num proof-safe">500.00 tTBILL</span>
             </div>
           </div>

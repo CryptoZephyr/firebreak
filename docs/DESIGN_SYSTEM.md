@@ -76,14 +76,14 @@ All fonts are SIL Open Font License and bundled locally via `@fontsource` (zero 
 
 ### Surface 1: Landing Overview (`#/`)
 
-- Asymmetric hero with a problem-first headline, a 3-line Alice and Bob clawback story above the CTAs, primary `--accent-volt` `Watch the clawback replay` CTA, and secondary `Open live pods` button.
+- Asymmetric hero with a problem-first headline, a 3-line second-person clawback story (you versus another borrower) above the CTAs, primary `--accent-volt` `Watch the clawback replay` CTA, and secondary `Open live pods` button.
 - Right proof slab (`--slab-violet`): live Pod #1 readout (`500.00 tTBILL` intact vs `300.00 tTBILL` pooled control), `Active` chip (`#7BF0B8` dot), copyable Coordinator ID `CAGI2EVQ...6PR2`, and Stellar Expert link.
 - 3-step activation band (mentioning `tTBILL`, `tEUR`, and OZ ERC-3643 `rwaXAU`) and ledger-style Protocol 28 & 30 specification strip reading live bytes and fees from `deployments/testnet.json`.
 
 ### Surface 2: Attack Lab (`#/lab`)
 
 - Asset toggle: `tTBILL · 50% LTV`, `tEUR · 50% LTV`, and `rwaXAU · 50% LTV`.
-- Under `tTBILL`: interactive step bar (`1 Freeze Pod #2` -> `2 Clawback 400` -> `3 Pod #1 Withdraws`) comparing Pooled Vault (`--sheet-cream`, `500.00` to `300.00 tTBILL` in oxblood `#9E1A1A` with warning triangle) against Firebreak (`--slab-violet`, Pod #1 keeping `500.00 tTBILL` intact with `#7BF0B8` dot, plus Pod #2's quarantined row with `#FF9B9B` diamond, `400.00 tTBILL` clawed back, and `150.00 tUSDC FirstLossDeficit`), followed by verified Protocol 30 proof links (`bobPin`, `upgradePodFleet`, `repayViaMuxed`, `reconcileBob`, `sweepBob`, `pooledAliceWithdraw`) and direct Pod #1/#2 inspector actions.
+- Under `tTBILL`: interactive step bar (`0 Before` -> `1 Issuer freezes another borrower` -> `2 Issuer claws back 400` -> `3 You withdraw`) comparing Pooled Vault (`--sheet-cream`, `500.00` to `300.00 tTBILL` in oxblood `#9E1A1A` with warning triangle) against Firebreak (`--slab-violet`, Pod #1 keeping `500.00 tTBILL` intact with `#7BF0B8` dot, plus Pod #2's quarantined row with `#FF9B9B` diamond, `400.00 tTBILL` clawed back, and `150.00 tUSDC FirstLossDeficit`), followed by verified Protocol 30 proof links (manifest keys `bobPin`, `upgradePodFleet`, `repayViaMuxed`, `reconcileBob`, `sweepBob`, `pooledAliceWithdraw`) and direct Pod #1/#2 inspector actions.
 - Under `tEUR`: honest multi-asset proof displaying registered `tEUR` SAC (`CC4X345U...7UYG`, 50% / 75% LTV), Reflector Fiat FX Oracle (`CCSSOHTB...NV4W`, SEP-40 EUR/USD), and live Pod #3 (`CDZ4PSYN...7KGG`, `400.0000000 tEUR`) with its create tx and a direct action to inspect Pod #3 in `My Pod`.
 - Under `rwaXAU`: interactive 3-step OpenZeppelin ERC-3643 replay (`1 Partial Freeze #5` -> `2 Forced Transfer #5` -> `3 Reconcile Pod #5`) with live `rwaXAU` (`CA6IVOIG...ZAX5`), `IdentityVerifier` (`CD7IYS63...5U6B`), and Reflector XAU/USD oracle quote, comparing Pod #4 (`2.0000000 rwaXAU` Active) against Pod #5 (`1.0000000` seized / `1.0000000` residual Quarantined) with Deployment #4 transaction links and direct Pod #4/#5 inspector actions.
 
