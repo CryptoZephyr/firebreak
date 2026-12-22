@@ -8,6 +8,15 @@ Firebreak gives every borrower their own Soroban custody pod for regulated Stell
 
 [Open the app](https://firebreak-hq.vercel.app) · [Watch the clawback replay](https://firebreak-hq.vercel.app/#/lab) · [Read the docs](https://firebreak-hq.vercel.app/#/sdk) · [Rust SDK](https://crates.io/crates/firebreak-sdk) · [TypeScript client](https://www.npmjs.com/package/firebreak-client)
 
+### For judges
+
+No wallet or install is needed for the first two steps.
+
+1. **Watch the clawback replay:** [firebreak-hq.vercel.app/#/lab](https://firebreak-hq.vercel.app/#/lab). Click the three steps in order: the issuer freezes another borrower, claws back `400 tTBILL`, then you withdraw. You'll see the shared pool pay you back `300` while your Firebreak pod returns all `500`, and each step links to its real Testnet transaction.
+2. **Inspect the live pods:** [firebreak-hq.vercel.app/#/pod](https://firebreak-hq.vercel.app/#/pod). It opens on Pod #2, the frozen borrower, shown as `Quarantined` with `400 tTBILL` clawed back. Switch to Pod #1 to see the other borrower still `Active` with all `500 tTBILL`. These are read live from the Coordinator.
+3. **Check the headline transaction:** [Pod #1 withdraws `500.00 tTBILL` intact](https://stellar.expert/explorer/testnet/tx/b751752e115a6345919728ea62328a7b056e7bb88613a8b3c50109fee70cc2dd) after the [`400 tTBILL` clawback from Pod #2](https://stellar.expert/explorer/testnet/tx/017c198325f901868f84dce53caae09475acb467f2606531870ec81a3f1ae09a).
+4. **Rerun it yourself:** `bash scripts/demo.sh` deploys fresh contracts on Testnet and replays the whole scenario, printing every transaction hash. It needs the tools listed in [Reproduce](#reproduce).
+
 Project notes: [Decisions](docs/DECISIONS.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Demo script](docs/DEMO_SCRIPT.md)
 
 ## Problem
@@ -296,6 +305,7 @@ The Coordinator admin is set once at `initialize`.
 - **Testnet only, unaudited:** Contracts have not undergone an external security audit. Do not deploy with real funds.
 - **Simulated assets:** `tTBILL`, `tEUR`, `rwaXAU`, and `tUSDC` are developer-issued Stellar Testnet assets with no real-world value.
 - **Faucet trust boundary:** `apps/web/api/faucet.ts` holds Testnet-only issuer and admin secrets in encrypted Vercel environment variables so browser users can mint demo tokens (`tTBILL`, `tEUR`, `rwaXAU` with auto-KYC, `tUSDC`), authorize pods, and register custom Testnet SACs (`50%` LTV, `75%` liquidation LTV, `AssetKind::Sac`, `PriceSource::FixedPar`).
+- **No lender deposits:** Lenders can't deposit `tUSDC` into the cash pool yet. The Coordinator has no supply function, interest or lender shares. The `tUSDC` you borrow comes from a pool we seeded with `2,000 tUSDC` during deployment (`scripts/demo.mjs`), topped up only by repayments.
 - **Not private:** Pod balances, owners, and `W...` repayment IDs are public on-chain.
 - **Wallet support:** Browser signing uses Varial on Stellar Testnet. MetaMask Stellar is Pubnet-only today (`connect-stellar#19`).
 - **First-loss deficit accounting:** Uncovered debt from quarantined or price-liquidated pods books into `FirstLossDeficit` rather than socializing across healthy borrowers. As the [deficit paragraph](#concrete-example) above explains, that loss is issuer risk the lender prices in. A production lender would price it with a funded first-loss tranche or a backstop auction, and neither is built here.
