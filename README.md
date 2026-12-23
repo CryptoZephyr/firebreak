@@ -52,7 +52,19 @@ You and another borrower each deposit `500.00 tTBILL` and draw `tUSDC` against i
 
 **The same clawback against a Blend pool.** We ran this scenario on Stellar Testnet against a Blend v2 lending pool, using Blend's unmodified code on a pool we deployed, with our own asset, our own oracle price and us as admin. In the pool, the issuer could only freeze or claw back the whole pool. The other borrower withdrew all `500` first and you got back `100`. In Firebreak, the same clawback stayed on the other borrower's pod and you withdrew all `500`. Borrowing wasn't tested. This is a risk of pooling clawback-enabled assets in any shared balance, not a flaw in Blend. Every transaction is in [docs/BLEND_COMPARISON.md](docs/BLEND_COMPARISON.md).
 
+**Why not freeze the whole pool instead?** Pausing a pool after a freeze or clawback can protect lenders, but it also locks out every healthy borrower until the pause ends. With pods, only the affected loan stops and everyone else can still repay and withdraw.
+
 The same isolation applies to OpenZeppelin ERC-3643 tokens (`rwaXAU`). Freezing and running `forced_transfer` on `1.00 rwaXAU` in `Pod #5` quarantines only `Pod #5` while `Pod #4` (`2.00 rwaXAU`) stays `Active`.
+
+## What about 10,000 borrowers?
+
+10,000 loans against clawback-enabled assets would need 10,000 pods. Holding or paying with these assets never creates one.
+
+- **Creating them:** pods point to one shared `2,491B` program (CAP-85), so a new pod doesn't carry its own copy. The fee moves with Testnet storage prices. Creating a pod cost [`0.066 XLM`](https://stellar.expert/explorer/testnet/tx/1d98c09b134c93b0e836b101a58778d9df6b463e9f3e877cc2775225d4e034cd) on Dec 21, 2026, jumped to [`26.6 XLM`](https://stellar.expert/explorer/testnet/tx/5a4b4d39198343ea83d52706f84335d74133ca8922f8f037f3af4738211980de) on Dec 22, and was back to about [`0.04 XLM`](https://stellar.expert/explorer/testnet/tx/21cb9e14ff85d8b64a2e1b447d6def0ac20d2826fa98cbe620b7d469e223c378) a few hours later. We haven't measured Mainnet.
+- **Keeping them:** Stellar charges rent for stored data, so every open pod has a small ongoing cost. Firebreak doesn't renew that storage automatically yet, so someone has to pay to extend it. Storage that lapses is archived, and anyone can pay to restore it.
+- **Issuer approval:** the issuer has to approve each pod, where a shared pool needs one approval. In our app a server does this when you press Authorize Pod. An issuer could also let a contract approve pods for wallets it has already cleared. We haven't built that.
+
+**Why not pool them?** A clawback hits an address. When everyone shares one address, everyone shares the loss.
 
 ## Five Stellar ecosystem primitives
 
@@ -280,6 +292,7 @@ The Coordinator admin is set once at `initialize`.
 - **The issuer decides who gets in, not the admin.** `reconcile`, which anyone can call, and every deposit move a `PendingApproval` pod to `Active` as soon as the issuer's check passes: trustline authorization for a classic asset, not frozen and KYC-verified for an ERC-3643 token. `authorize_pod` is a second way to activate a pod, and if the admin uses it on a pod the issuer hasn't approved, the next `reconcile` quarantines that pod.
 - **The admin can't** move collateral out of a pod directly. Only the Coordinator's deposit, withdraw, sweep and liquidate paths can release funds, and a direct call to a pod's `release` is refused.
 - **The admin can't** upgrade a pod its owner has pinned with `pin_to_wasm`, and nobody can pin someone else's pod.
+- **The admin can change a live asset's rules.** Calling `register_asset` again replaces an asset's limits and price source after launch. That could make a pod with debt liquidatable, so borrowers trust the admin on this.
 - **Open point:** `create_pod` doesn't require the owner's signature, so anyone can open an empty pod in someone else's name. Such a pod holds nothing until that owner deposits, which only the owner can sign. Adding `owner.require_auth()` would close this and needs a redeploy.
 
 ## Common errors
@@ -313,6 +326,8 @@ The Coordinator admin is set once at `initialize`.
 - **No lender deposits:** Lenders can't deposit `tUSDC` into the cash pool yet. The Coordinator has no supply function, interest or lender shares. The `tUSDC` you borrow comes from a pool we seeded with `2,000 tUSDC` during deployment (`scripts/demo.mjs`), topped up only by repayments.
 - **Not private:** Pod balances, owners, and `W...` repayment IDs are public on-chain.
 - **Wallet support:** Browser signing uses Varial on Stellar Testnet. MetaMask Stellar is Pubnet-only today (`connect-stellar#19`).
+- **Quarantine is final:** If the issuer lifts a freeze later, the pod stays `Quarantined` and can only be swept. The owner can't withdraw from it again.
+- **Liquidation is simplified:** A registered liquidator receives the pod's whole balance. Anything above the debt isn't returned to the borrower, and the liquidator doesn't pay the debt into the cash pool.
 - **First-loss deficit accounting:** Uncovered debt from quarantined or price-liquidated pods books into `FirstLossDeficit` rather than socializing across healthy borrowers. As the [deficit paragraph](#concrete-example) above explains, that loss is issuer risk the lender prices in. A production lender would price it with a funded first-loss tranche or a backstop auction, and neither is built here.
 
 ## Not Built (Scope Discipline)

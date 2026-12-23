@@ -357,6 +357,10 @@ export function SdkView() {
               <li><strong>Can't.</strong> Move collateral out of a pod directly. Only the Coordinator's deposit, withdraw, sweep and liquidate paths can, and a direct call to a pod's release is rejected.</li>
               <li><strong>Doesn't decide who gets in.</strong> The issuer does. Once the issuer approves a pod address, anyone can make that pod Active with <code>reconcile</code>.</li>
               <li><strong>Can't.</strong> Upgrade a pod its owner has pinned. Nobody can pin someone else's pod.</li>
+              <li><strong>Can.</strong> Change a live asset's limits and price source by calling <code>register_asset</code> again. That could make a pod with debt liquidatable, so borrowers trust the admin on this.</li>
+              <li><strong>Quarantine is final.</strong> If the issuer lifts a freeze later, the pod stays Quarantined and can only be swept.</li>
+              <li><strong>Liquidation is simplified.</strong> A registered liquidator receives the pod's whole balance. Anything above the debt isn't returned to the borrower, and the liquidator doesn't pay the debt into the cash pool.</li>
+              <li><strong>Scale.</strong> 10,000 loans need 10,000 pods. They share one program, but each needs issuer approval and has a small storage cost that isn't renewed automatically yet.</li>
               <li><strong>Note.</strong> <code>create_pod</code> doesn't require the owner's signature, so anyone can open an empty pod in someone else's name. It holds nothing until that owner deposits.</li>
             </ul>
           </article>
