@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "demo": "node demo.mjs"
+    "demo": "node demo.mjs",
+    "verify": "node verify.mjs"
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.0",
