@@ -83,7 +83,8 @@ a {
   gap: 16px;
   min-height: 76px;
   flex-wrap: wrap;
-  padding: 10px 0;
+  max-width: calc(var(--wrap) + 40px); /* keeps content at --wrap once .wrap's side padding applies */
+  padding-block: 10px;
 }
 
 .brand {
@@ -305,7 +306,8 @@ a {
 
 /* Main container & view stacks */
 .main-area {
-  padding: 36px 0 64px;
+  max-width: calc(var(--wrap) + 40px);
+  padding-block: 36px 64px;
   display: grid;
   gap: 48px;
 }
@@ -778,8 +780,15 @@ a {
 /* Forms & tables (My Pod / SDK) */
 .desk-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
+}
+
+/* Smallest phones: values drop under their label instead of being cut off */
+@media (max-width: 359px) {
+  .desk-grid .row-kv {
+    flex-wrap: wrap;
+  }
 }
 
 @media (min-width: 860px) {
