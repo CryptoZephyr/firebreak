@@ -209,6 +209,54 @@ a {
   box-shadow: 3px 3px 0 var(--ink);
 }
 
+/* Narrow header: logo and wallet button on one row, tabs below, 48px targets */
+.topbar-stacked {
+  gap: 4px 8px;
+  padding-block: 8px 0;
+}
+
+.topbar-stacked .brand,
+.topbar-stacked .nav-tab,
+.topbar-stacked .btn {
+  min-height: 48px;
+}
+
+.topbar-stacked .nav-tabs {
+  flex: 1 0 100%;
+}
+
+/* The tab row clips overflow, so draw the focus ring inside it */
+.topbar-stacked .nav-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Phones: show only the address once connected. "Varial" stays for screen readers. */
+@media (max-width: 429px) {
+  .topbar-stacked .wallet-prefix {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .topbar-stacked .btn {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .topbar-stacked .brand {
+    gap: 8px;
+    font-size: 16px;
+  }
+
+  .topbar-stacked .btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
 /* Slabs */
 .slab-violet {
   background: var(--slab-violet);

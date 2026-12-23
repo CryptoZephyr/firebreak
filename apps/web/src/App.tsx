@@ -34,12 +34,29 @@ const parseHashTab = (): TabId => {
 
 const shortAddr = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
 
+/* On narrow screens the wallet button sits beside the logo with the tabs below.
+   The DOM order changes too, so keyboard focus follows what is on screen. */
+const STACKED_HEADER = '(max-width: 699px)';
+
+function useStackedHeader() {
+  const [stacked, setStacked] = useState(() => window.matchMedia(STACKED_HEADER).matches);
+  useEffect(() => {
+    const query = window.matchMedia(STACKED_HEADER);
+    const onChange = () => setStacked(query.matches);
+    onChange();
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return stacked;
+}
+
 export function App() {
   const [tab, setTab] = useState<TabId>(parseHashTab);
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [wallet, setWallet] = useState<WalletSession | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const stackedHeader = useStackedHeader();
 
   useEffect(() => {
     const onHashChange = () => setTab(parseHashTab());
@@ -77,11 +94,55 @@ export function App() {
     }
   };
 
+  const tabs = (
+    <nav key="tabs" className="nav-tabs" aria-label="Primary navigation">
+      {NAV_TABS.map((t) => {
+        const active = tab === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            className="nav-tab"
+            aria-current={active ? 'page' : undefined}
+            onClick={() => navigate(t.id)}
+          >
+            <span>{t.label}</span>
+            {active && (
+              <motion.span
+                className="nav-tab-indicator"
+                initial={{ opacity: 0, scaleX: 0.7 }}
+                animate={{ opacity: 1, scaleX: 1 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+              />
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
+  const walletButton = (
+    <PushButton
+      key="wallet"
+      variant="violet"
+      size="sm"
+      disabled={connecting}
+      onClick={handleWalletClick}
+      title={wallet ? 'Click to disconnect Varial' : 'Connect Varial on Stellar Testnet'}
+    >
+      {connecting
+        ? 'Connecting...'
+        : wallet
+          ? <span><span className="wallet-prefix">Varial </span>{shortAddr(wallet.address)}</span>
+          : 'Connect Varial'}
+    </PushButton>
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <header className="topbar">
-          <div className="wrap topbar-in">
+          <div className={`wrap topbar-in${stackedHeader ? ' topbar-stacked' : ''}`}>
             <a
               href="#/"
               className="brand"
@@ -95,44 +156,7 @@ export function App() {
               <span>FIREBREAK</span>
             </a>
 
-            <nav className="nav-tabs" aria-label="Primary navigation">
-              {NAV_TABS.map((t) => {
-                const active = tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className="nav-tab"
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => navigate(t.id)}
-                  >
-                    <span>{t.label}</span>
-                    {active && (
-                      <motion.span
-                        className="nav-tab-indicator"
-                        initial={{ opacity: 0, scaleX: 0.7 }}
-                        animate={{ opacity: 1, scaleX: 1 }}
-                        transition={{ duration: 0.16, ease: 'easeOut' }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <PushButton
-              variant="violet"
-              size="sm"
-              disabled={connecting}
-              onClick={handleWalletClick}
-              title={wallet ? 'Click to disconnect Varial' : 'Connect Varial on Stellar Testnet'}
-            >
-              {connecting
-                ? 'Connecting...'
-                : wallet
-                  ? `Varial ${shortAddr(wallet.address)}`
-                  : 'Connect Varial'}
-            </PushButton>
+            {stackedHeader ? [walletButton, tabs] : [tabs, walletButton]}
           </div>
         </header>
 
